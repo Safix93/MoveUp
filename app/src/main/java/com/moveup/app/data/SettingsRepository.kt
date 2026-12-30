@@ -23,6 +23,8 @@ data class Settings(
     val coachMuscles: String = "",
     /** Séances par semaine prévues par le coach. */
     val coachDays: Int = 3,
+    /** Durée visée d'une séance, en minutes. */
+    val coachMinutes: Int = 90,
 )
 
 class SettingsRepository(private val context: Context) {
@@ -31,6 +33,7 @@ class SettingsRepository(private val context: Context) {
         val LANGUAGE = stringPreferencesKey("language")
         val COACH_MUSCLES = stringPreferencesKey("coach_muscles")
         val COACH_DAYS = intPreferencesKey("coach_days")
+        val COACH_MINUTES = intPreferencesKey("coach_minutes")
     }
 
     val settings: Flow<Settings> = context.dataStore.data.map { p ->
@@ -39,6 +42,7 @@ class SettingsRepository(private val context: Context) {
             language = p[Keys.LANGUAGE]?.let { runCatching { AppLanguage.valueOf(it) }.getOrNull() } ?: AppLanguage.SYSTEM,
             coachMuscles = p[Keys.COACH_MUSCLES] ?: "",
             coachDays = p[Keys.COACH_DAYS] ?: 3,
+            coachMinutes = p[Keys.COACH_MINUTES] ?: 90,
         )
     }
 
@@ -46,8 +50,9 @@ class SettingsRepository(private val context: Context) {
 
     suspend fun setTheme(mode: ThemeMode) = context.dataStore.edit { it[Keys.THEME] = mode.name }
     suspend fun setLanguage(language: AppLanguage) = context.dataStore.edit { it[Keys.LANGUAGE] = language.name }
-    suspend fun setCoach(muscles: String, days: Int) = context.dataStore.edit {
+    suspend fun setCoach(muscles: String, days: Int, minutes: Int) = context.dataStore.edit {
         it[Keys.COACH_MUSCLES] = muscles
         it[Keys.COACH_DAYS] = days
+        it[Keys.COACH_MINUTES] = minutes
     }
 }

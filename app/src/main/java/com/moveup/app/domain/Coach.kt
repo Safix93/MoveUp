@@ -151,30 +151,42 @@ data class CoachDay(val index: Int, val muscles: List<TargetMuscle>) {
 
 enum class Advice { FIRST, INCREASE, KEEP, BODYWEIGHT }
 
-/** Un exercice proposé par le coach, avec la charge conseillée. */
+/**
+ * Un exercice proposé par le coach : séries, fourchette de répétitions et conseil de charge.
+ * La charge, c'est l'utilisateur qui la saisit ; [weightKg] n'est qu'un conseil.
+ */
 data class PlannedExercise(
     val muscle: TargetMuscle,
     val exercise: Exercise,
     val sets: Int,
+    val repMin: Int,
+    val repMax: Int,
+    /** Répétitions visées aujourd'hui (double progression : +1 rep, puis +charge). */
     val reps: Int,
-    /** null : première fois, l'utilisateur choisit sa charge. */
+    /** Charge conseillée ; null la première fois. */
     val weightKg: Double?,
     val last: ExerciseSession?,
     val advice: Advice,
+    val restSec: Int,
 ) {
-    val restSec: Int get() = muscle.restSec
+    /** "4 × 8-12" */
+    val targetText: String get() = "$sets × $repMin-$repMax"
 
-    /** Objectif de répétitions : "3 × 10". La charge, c'est l'utilisateur qui la choisit. */
-    val targetText: String get() = "$sets × $reps"
-
-    /** Conseil de charge : « Pour cet exercice, essaie 52,5 kg. » (juste un conseil). */
+    /** Conseil : « Pour cet exercice, essaie 52,5 kg et vise 8 reps. » */
     val tipText: String get() = when {
         weightKg == null -> tr(
-            "Première fois : prends une charge que tu peux soulever $reps fois proprement.",
-            "First time: pick a weight you can lift $reps times with good form.",
+            "Première fois : prends une charge pour faire $repMin à $repMax répétitions.",
+            "First time: pick a weight for $repMin to $repMax reps.",
         )
-        weightKg <= 0 -> tr("Au poids du corps : essaie $reps répétitions par série.", "Bodyweight: try $reps reps per set.")
-        else -> tr("Pour cet exercice, essaie ${formatWeight(weightKg)}.", "For this exercise, try ${formatWeight(weightKg)}.")
+        weightKg <= 0 -> tr("Au poids du corps : vise $reps répétitions par série.", "Bodyweight: aim for $reps reps per set.")
+        advice == Advice.INCREASE -> tr(
+            "Pour cet exercice, essaie ${formatWeight(weightKg)} et vise $reps répétitions.",
+            "For this exercise, try ${formatWeight(weightKg)} and aim for $reps reps.",
+        )
+        else -> tr(
+            "Pour cet exercice, garde ${formatWeight(weightKg)} et vise $reps répétitions par série.",
+            "For this exercise, keep ${formatWeight(weightKg)} and aim for $reps reps per set.",
+        )
     }
 
     /** Version courte pour les listes : « essaie 52,5 kg ». */
@@ -185,12 +197,12 @@ data class PlannedExercise(
         val l = last ?: return null
         return when (advice) {
             Advice.INCREASE -> tr(
-                "Le ${l.date.formatShort()} : ${l.summary}, tout réussi. Tu peux monter un peu 💪",
-                "On ${l.date.formatShort()}: ${l.summary}, all done. You can go up a little 💪",
+                "Le ${l.date.formatShort()} : ${l.summary}. Haut de la fourchette atteint : on monte la charge 💪",
+                "On ${l.date.formatShort()}: ${l.summary}. Top of the range reached: time to add weight 💪",
             )
             Advice.KEEP -> tr(
-                "Le ${l.date.formatShort()} : ${l.summary}. Même charge, vise $reps répétitions.",
-                "On ${l.date.formatShort()}: ${l.summary}. Same weight, aim for $reps reps.",
+                "Le ${l.date.formatShort()} : ${l.summary}. Ajoute une répétition avant de monter la charge.",
+                "On ${l.date.formatShort()}: ${l.summary}. Add a rep before adding weight.",
             )
             Advice.BODYWEIGHT -> tr("Le ${l.date.formatShort()} : ${l.summary}.", "On ${l.date.formatShort()}: ${l.summary}.")
             Advice.FIRST -> null
@@ -199,8 +211,20 @@ data class PlannedExercise(
 }
 
 object Coach {
-    /** Au-delà, la séance serait trop longue : les autres muscles passent à la séance suivante. */
-    const val MAX_MUSCLES_PER_SESSION = 8
+    /** Repère d'intensité pour la prise de masse. */
+    val effortTip: String get() = tr(
+        "Chaque série doit être dure : arrête-toi à 1 ou 2 répétitions de l'échec.",
+        "Every set should be hard: stop 1 or 2 reps short of failure.",
+    )
+
+    /** Durées de séance proposées (minutes). */
+    val DURATIONS = listOf(45, 60, 75, 90, 105, 120)
+
+    /** Échauffement compté dans la durée de séance (minutes). */
+    private const val WARM_UP_MIN = 10
+
+    /** Durée d'une série (effort), hors repos (secondes). */
+    private const val SET_SEC = 45
 
     /**
      * Ordre logique dans une séance : d'abord les gros muscles et les exercices polyarticulaires
@@ -218,31 +242,65 @@ object Coach {
     )
 
     private fun inSessionOrder(muscles: Collection<TargetMuscle>): List<TargetMuscle> =
-        muscles.sortedBy { SESSION_ORDER.indexOf(it) }
+        muscles.distinct().sortedBy { SESSION_ORDER.indexOf(it) }
 
     /**
-     * Répartit les muscles choisis sur [perWeek] séances : poussée (pectoraux, épaules, triceps),
-     * tirage (dos, biceps) et jambes, en alternance ; les abdos vont sur les séances les plus légères.
+     * Séries difficiles visées par semaine pour la prise de masse :
+     * gros muscles ~16, muscles moyens 10-12, petits muscles 6-10
+     * (les muscles déjà sollicités par les gros exercices en demandent moins).
      */
+    fun weeklySets(m: TargetMuscle): Int = when (m) {
+        TargetMuscle.CHEST, TargetMuscle.LATS, TargetMuscle.QUADS -> 16
+        TargetMuscle.CHEST_UPPER, TargetMuscle.SIDE_DELTS, TargetMuscle.TRICEPS, TargetMuscle.BICEPS,
+        TargetMuscle.RHOMBOIDS, TargetMuscle.HAMSTRINGS, TargetMuscle.GLUTES -> 12
+        TargetMuscle.REAR_DELTS, TargetMuscle.MID_TRAPS, TargetMuscle.TRAPS, TargetMuscle.CALVES, TargetMuscle.ABS -> 10
+        TargetMuscle.FRONT_DELTS, TargetMuscle.TERES_MAJOR, TargetMuscle.FOREARMS, TargetMuscle.GLUTE_MED,
+        TargetMuscle.ADDUCTORS, TargetMuscle.SOLEUS, TargetMuscle.OBLIQUES -> 8
+        TargetMuscle.ROTATOR_CUFF, TargetMuscle.SERRATUS, TargetMuscle.LOWER_BACK, TargetMuscle.TIBIALIS, TargetMuscle.HIP_FLEXORS -> 6
+    }
+
+    /** Fourchette de répétitions : lourd sur les polyarticulaires, plus de répétitions sur les petits muscles. */
+    private fun repRange(m: TargetMuscle, compound: Boolean): IntRange = when {
+        compound -> 6..10
+        m.restSec <= 60 -> 12..20
+        else -> 10..15
+    }
+
+    private fun restFor(m: TargetMuscle, compound: Boolean): Int = when {
+        compound && m.big -> 180
+        compound -> 150
+        m.restSec <= 60 -> 60
+        else -> 90
+    }
+
+    /**
+     * Répartition sur la semaine (groupes : 0 poussée, 1 tirage, 2 jambes ; les abdos vont avec les jambes) :
+     * 1 à 3 séances : corps entier · 4 : haut / bas ×2 · 5 : haut / bas + poussée / tirage / jambes ·
+     * 6 : poussée / tirage / jambes ×2. Chaque muscle est ainsi travaillé au moins 2 fois par semaine dès 2 séances.
+     */
+    private fun templates(perWeek: Int): List<Set<Int>> = when (perWeek) {
+        1, 2, 3 -> List(perWeek) { setOf(0, 1, 2) }
+        4 -> listOf(setOf(0, 1), setOf(2), setOf(0, 1), setOf(2))
+        5 -> listOf(setOf(0, 1), setOf(2), setOf(0), setOf(1), setOf(2))
+        else -> listOf(setOf(0), setOf(1), setOf(2), setOf(0), setOf(1), setOf(2))
+    }
+
     fun plan(muscles: Set<TargetMuscle>, perWeek: Int): List<CoachDay> {
         if (muscles.isEmpty() || perWeek <= 0) return emptyList()
-        val ordered = TargetMuscle.entries.filter { it in muscles }
-        if (perWeek == 1) return listOf(CoachDay(0, inSessionOrder(ordered)))
-
-        val blocks = ordered.filter { it.group != 3 }.groupBy { it.group }.toSortedMap().values.toList()
-        val core = ordered.filter { it.group == 3 }
-        val days = List(perWeek) { mutableListOf<TargetMuscle>() }
-        when {
-            blocks.isEmpty() -> days.forEach { it += core }
-            blocks.size <= perWeek -> days.forEachIndexed { d, day -> day += blocks[d % blocks.size] }
-            else -> blocks.forEachIndexed { i, b -> days[i % perWeek] += b }
+        val main = muscles.filter { it.group != 3 }
+        val core = muscles.filter { it.group == 3 }
+        var days: List<MutableList<TargetMuscle>> = templates(perWeek)
+            .map { groups -> main.filter { it.group in groups }.toMutableList() }
+            .filter { it.isNotEmpty() }
+        if (days.isEmpty()) days = List(minOf(perWeek, 2)) { mutableListOf() }
+        // Moins de séances que prévu (ex. aucun muscle des jambes) : on répète les séances existantes
+        if (days.size < perWeek && main.isNotEmpty()) days = List(perWeek) { i -> days[i % days.size].toMutableList() }
+        if (core.isNotEmpty()) {
+            val withLegs = days.indices.filter { i -> days[i].any { it.group == 2 } }
+            val targets = withLegs.ifEmpty { days.indices.sortedWith(compareBy({ days[it].size }, { it })).take(2) }
+            targets.forEach { days[it] += core }
         }
-        if (blocks.isNotEmpty() && core.isNotEmpty()) {
-            // Gainage : 1 fois par semaine, 2 fois à partir de 4 séances
-            val lightest = days.indices.sortedWith(compareBy({ days[it].size }, { it }))
-            lightest.take(if (perWeek >= 4) 2 else 1).forEach { days[it] += core }
-        }
-        return days.mapIndexed { i, m -> CoachDay(i, inSessionOrder(m.toSet())) }
+        return days.mapIndexed { i, m -> CoachDay(i, inSessionOrder(m)) }
     }
 
     /** Combien de fois par semaine un muscle est travaillé dans le programme. */
@@ -250,7 +308,7 @@ object Coach {
 
     /** Muscles travaillés par un exercice. */
     fun musclesOf(exercise: Exercise): List<TargetMuscle> {
-        val key = exercise.presetKey
+        val key = exercise.presetKey?.let { Presets.aliases[it] ?: it }
         return if (key != null) TargetMuscle.entries.filter { key in it.presets }
         else TargetMuscle.entries.filter { exercise.muscle in it.fallback }
     }
@@ -271,6 +329,15 @@ object Coach {
         return workouts / 4.0
     }
 
+    /** Séries faites cette semaine (lundi → aujourd'hui) pour un muscle. */
+    fun weeklySetsDone(data: TrainingData, muscle: TargetMuscle, today: LocalDate = LocalDate.now()): Int {
+        val start = Training.weekStart(today)
+        return data.rows.count { r ->
+            !r.date.isBefore(start) && !r.date.isAfter(today) &&
+                data.exercisesById[r.set.exerciseId]?.let { muscle in musclesOf(it) } == true
+        }
+    }
+
     /**
      * Prochaine séance : celle dont les muscles se reposent depuis le plus longtemps
      * (on regarde le muscle de la séance travaillé le plus récemment).
@@ -281,56 +348,104 @@ object Coach {
                 .thenBy { it.index }
         )
 
+    /** Durée estimée d'une séance (minutes), échauffement compris. */
+    fun estimateMinutes(exercises: List<PlannedExercise>): Int =
+        WARM_UP_MIN + exercises.sumOf { it.sets * (SET_SEC + it.restSec) } / 60
+
+    /** Séries possibles dans une séance de [minutes] (≈ 2 min 50 par série, repos compris). */
+    fun setsPerSession(minutes: Int): Int = ((minutes - WARM_UP_MIN).coerceAtLeast(15) * 60) / 170
+
+    /**
+     * Objectif de séries par semaine pour chaque muscle choisi, ramené au temps disponible :
+     * si tout ne tient pas dans [perWeek] séances de [minutes], tout est réduit dans la même proportion
+     * (minimum 4 séries). Une marge de 20 % tient compte des exercices qui travaillent plusieurs muscles.
+     */
+    fun weeklyTargets(muscles: Set<TargetMuscle>, perWeek: Int, minutes: Int): Map<TargetMuscle, Int> {
+        val raw = muscles.associateWith { weeklySets(it) }
+        val capacity = perWeek * setsPerSession(minutes) * 1.2
+        val total = raw.values.sum()
+        if (total <= capacity) return raw
+        val ratio = capacity / total
+        return raw.mapValues { (_, n) -> Math.round(n * ratio).toInt().coerceAtLeast(4) }
+    }
+
     /** Exercices de la séance, dans l'ordre, avec la charge conseillée (historique hors séance en cours). */
-    fun session(day: CoachDay, data: TrainingData, current: Workout? = null): List<PlannedExercise> {
+    fun session(day: CoachDay, plan: List<CoachDay>, data: TrainingData, current: Workout? = null, minutes: Int = 90): List<PlannedExercise> {
         val rows = data.rows.filter { it.set.workoutId != current?.id }
-        val muscles = if (day.muscles.size <= MAX_MUSCLES_PER_SESSION) day.muscles else {
-            // Trop de muscles pour une séance : on garde ceux qui se reposent depuis le plus longtemps
-            val keep = day.muscles.sortedBy { lastTrained(data, it, current?.id) ?: LocalDate.MIN }.take(MAX_MUSCLES_PER_SESSION).toSet()
-            day.muscles.filter { it in keep }
-        }.let { inSessionOrder(it) }
         val doneCount = rows.groupBy { it.set.exerciseId }.mapValues { (_, v) -> v.map { it.set.workoutId }.distinct().size }
+        val targets = weeklyTargets(plan.flatMap { it.muscles }.toSet(), plan.size.coerceAtLeast(1), minutes)
+        // 1) Séries voulues aujourd'hui pour chaque muscle (objectif de la semaine ÷ nombre de passages)
+        val wanted = day.muscles.associateWith { m ->
+            val times = timesPerWeek(plan, m).coerceAtLeast(1)
+            (((targets[m] ?: weeklySets(m)) + times - 1) / times).coerceIn(2, 12)
+        }
+        // 2) Ramené à ce qui tient dans la séance (au moins 2 séries par muscle choisi)
+        val capacity = setsPerSession(minutes)
+        val sum = wanted.values.sum()
+        val today = if (sum <= capacity) wanted else wanted.mapValues { (_, n) ->
+            Math.round(n * capacity.toDouble() / sum).toInt().coerceAtLeast(2)
+        }
         val used = mutableSetOf<Long>()
-        val extra = if (muscles.size <= 2) 1 else 0
-        // Beaucoup de muscles dans la séance : un seul exercice par muscle pour rester raisonnable
-        val many = muscles.size >= 6
-        return muscles.flatMap { muscle ->
-            val n = if (many) 1 else (if (muscle.big) 2 else 1) + extra
+        val result = mutableListOf<PlannedExercise>()
+
+        for (muscle in day.muscles) {
+            val total = today.getValue(muscle)
+            // 3 à 4 séries par exercice : 1 exercice jusqu'à 5 séries, 2 jusqu'à 9, sinon 3
+            val n = when {
+                total <= 5 -> 1
+                total <= 9 -> 2
+                else -> 3
+            }
             val candidates = data.exercises
                 .filter { it.id !in used && muscle in musclesOf(it) }
                 .sortedWith(
                     compareByDescending<Exercise> { doneCount[it.id] ?: 0 }
-                        .thenBy { e -> muscle.presets.indexOf(e.presetKey).let { if (it < 0) 99 else it } }
+                        .thenBy { e -> muscle.presets.indexOf(Presets.aliases[e.presetKey] ?: e.presetKey).let { if (it < 0) 99 else it } }
                         .thenBy { it.id }
                 )
                 .take(n)
                 // Dans un même muscle : le gros exercice avant l'isolation, quel que soit l'historique
                 .sortedBy { e -> muscle.presets.indexOf(e.presetKey).let { if (it < 0) 99 else it } }
             used += candidates.map { it.id }
-            candidates.map { e ->
-                val history = Training.history(e.id, rows)
-                suggest(muscle, e, history.lastOrNull())
+            candidates.forEachIndexed { i, e ->
+                val sets = (total / candidates.size + if (i < total % candidates.size) 1 else 0).coerceIn(2, 5)
+                result += suggest(muscle, e, Training.history(e.id, rows).lastOrNull(), sets)
             }
         }
-            // Tous les exercices polyarticulaires d'abord, puis les isolations (ordre des muscles conservé)
-            .sortedBy { if (Presets.isCompound(it.exercise.presetKey)) 0 else 1 }
+
+        // La séance doit tenir dans le temps choisi : on réduit les séries (minimum 2),
+        // puis on retire les derniers exercices d'isolation si besoin.
+        val available = (minutes - WARM_UP_MIN).coerceAtLeast(15) * 60
+        fun seconds(list: List<PlannedExercise>) = list.sumOf { it.sets * (SET_SEC + it.restSec) }
+        var list: List<PlannedExercise> = result
+        if (seconds(list) > available) {
+            val ratio = available.toDouble() / seconds(list)
+            list = list.map { it.copy(sets = Math.round(it.sets * ratio).toInt().coerceAtLeast(2)) }
+        }
+        while (seconds(list) > available && list.size > 1) {
+            val drop = list.indexOfLast { !Presets.isCompound(it.exercise.presetKey) }.takeIf { it >= 0 } ?: list.lastIndex
+            list = list.filterIndexed { i, _ -> i != drop }
+        }
+        // Tous les exercices polyarticulaires d'abord, puis les isolations (ordre des muscles conservé)
+        return list.sortedBy { if (Presets.isCompound(it.exercise.presetKey)) 0 else 1 }
     }
 
-    /** Surcharge progressive : +2,5 kg (ou +1 kg sous 20 kg) si toutes les séries ont été réussies. */
-    fun suggest(muscle: TargetMuscle, exercise: Exercise, last: ExerciseSession?): PlannedExercise {
-        val reps = muscle.reps
-        if (last == null) return PlannedExercise(muscle, exercise, 3, reps, null, null, Advice.FIRST)
+    /**
+     * Double progression : tant que le haut de la fourchette n'est pas atteint sur toutes les séries,
+     * on garde la charge et on vise +1 répétition ; ensuite on monte la charge (+2,5 kg, ou +1 kg sous 20 kg).
+     */
+    fun suggest(muscle: TargetMuscle, exercise: Exercise, last: ExerciseSession?, sets: Int = 3): PlannedExercise {
+        val compound = Presets.isCompound(exercise.presetKey)
+        val range = repRange(muscle, compound)
+        val rest = restFor(muscle, compound)
+        fun plan(reps: Int, w: Double?, a: Advice) = PlannedExercise(muscle, exercise, sets, range.first, range.last, reps, w, last, a, rest)
+        if (last == null) return plan(range.first, null, Advice.FIRST)
         val top = last.bestWeight
-        if (top <= 0) {
-            val target = maxOf(reps, last.sets.maxOf { it.reps } + 1)
-            return PlannedExercise(muscle, exercise, 3, target, 0.0, last, Advice.BODYWEIGHT)
-        }
+        if (top <= 0) return plan(maxOf(range.first, last.sets.maxOf { it.reps } + 1), 0.0, Advice.BODYWEIGHT)
         val topSets = last.sets.filter { it.weightKg == top }
-        return if (topSets.all { it.reps >= reps }) {
-            PlannedExercise(muscle, exercise, 3, reps, top + increment(top), last, Advice.INCREASE)
-        } else {
-            PlannedExercise(muscle, exercise, 3, reps, top, last, Advice.KEEP)
-        }
+        val minReps = topSets.minOf { it.reps }
+        return if (minReps >= range.last) plan(range.first, top + increment(top), Advice.INCREASE)
+        else plan((minReps + 1).coerceIn(range.first, range.last), top, Advice.KEEP)
     }
 
     fun increment(weightKg: Double): Double = if (weightKg >= 20) 2.5 else 1.0
@@ -360,5 +475,4 @@ object Coach {
         index == total - 1 -> tr("Termine par", "Finish with")
         else -> tr("Puis", "Then")
     }
-
 }

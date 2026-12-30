@@ -38,6 +38,7 @@ import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
@@ -93,6 +94,7 @@ fun CoachScreen(vm: MainViewModel, columns: Int, onStartSession: (dayIndex: Int)
     // Sélection en cours (modifiable avant d'enregistrer)
     var selectedKeys by rememberSaveable(settings.coachMuscles) { mutableStateOf(settings.coachMuscles) }
     var days by rememberSaveable(settings.coachDays) { mutableStateOf(settings.coachDays) }
+    var minutes by rememberSaveable(settings.coachMinutes) { mutableStateOf(settings.coachMinutes) }
     val selected = TargetMuscle.parse(selectedKeys)
     val setup = editing || saved.isEmpty()
 
@@ -161,6 +163,15 @@ fun CoachScreen(vm: MainViewModel, columns: Int, onStartSession: (dayIndex: Int)
                     FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         (1..6).forEach { n -> FilterChip(selected = days == n, onClick = { days = n }, label = { Text("$n") }) }
                     }
+                    SectionTitle(tr("Combien de temps dure une séance ?", "How long is a workout?"))
+                    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Coach.DURATIONS.forEach { n -> FilterChip(selected = minutes == n, onClick = { minutes = n }, label = { Text(durationLabel(n)) }) }
+                    }
+                    Text(
+                        tr("Le coach adapte le nombre de séries pour que la séance tienne dans ce temps (échauffement compris).",
+                            "The coach adapts the number of sets so the workout fits in that time (warm-up included)."),
+                        style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
                 }
             }
             if (selected.isNotEmpty()) {
@@ -171,12 +182,12 @@ fun CoachScreen(vm: MainViewModel, columns: Int, onStartSession: (dayIndex: Int)
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     if (saved.isNotEmpty()) {
                         OutlinedButton(onClick = {
-                            selectedKeys = settings.coachMuscles; days = settings.coachDays; editing = false
+                            selectedKeys = settings.coachMuscles; days = settings.coachDays; minutes = settings.coachMinutes; editing = false
                         }, modifier = Modifier.weight(1f).height(52.dp)) { Text(tr("Annuler", "Cancel")) }
                     }
                     Button(
                         enabled = selected.isNotEmpty(),
-                        onClick = { vm.setCoach(selected, days); editing = false },
+                        onClick = { vm.setCoach(selected, days, minutes); editing = false },
                         modifier = Modifier.weight(1f).height(52.dp),
                     ) { Text(if (saved.isEmpty()) tr("Créer mon programme", "Create my plan") else tr("Enregistrer", "Save")) }
                 }
@@ -187,8 +198,9 @@ fun CoachScreen(vm: MainViewModel, columns: Int, onStartSession: (dayIndex: Int)
             val doneThisWeek = Training.workoutsThisWeek(data)
 
             if (next != null) {
-                item(span = { full }) { NextSessionCard(next, data, doneThisWeek, settings.coachDays) { onStartSession(next.index) } }
+                item(span = { full }) { NextSessionCard(next, plan, data, doneThisWeek, settings.coachDays, settings.coachMinutes) { onStartSession(next.index) } }
             }
+            item(span = { full }) { WeeklyVolumeCard(saved, plan, data, settings.coachMinutes) }
             item(span = { full }) { SectionTitle(tr("Programme : ${plan.size} ${plural(plan.size, "séance", "séances")} par semaine", "Plan: ${plan.size} ${plural(plan.size, "workout", "workouts")} a week")) }
             items(plan, key = { "d${it.index}" }, span = { GridItemSpan(if (columns > 1) 2 else gridColumns) }) { day ->
                 DayCard(day, if (day.index == next?.index) tr("Prochaine", "Next") else null, onStart = { onStartSession(day.index) })
@@ -320,8 +332,8 @@ private fun DayCard(day: CoachDay, badge: String?, onStart: (() -> Unit)? = null
 
 /** Prochaine séance : message du coach et liste des exercices prévus. */
 @Composable
-private fun NextSessionCard(day: CoachDay, data: TrainingData, doneThisWeek: Int, perWeek: Int, onStart: () -> Unit) {
-    val exercises: List<PlannedExercise> = remember(data, day) { Coach.session(day, data) }
+private fun NextSessionCard(day: CoachDay, plan: List<CoachDay>, data: TrainingData, doneThisWeek: Int, perWeek: Int, minutes: Int, onStart: () -> Unit) {
+    val exercises: List<PlannedExercise> = remember(data, day, plan, minutes) { Coach.session(day, plan, data, null, minutes) }
     Card(shape = MaterialTheme.shapes.extraLarge, colors = CardDefaults.cardColors(containerColor = Color.Transparent)) {
         Column(
             Modifier.fillMaxWidth()
@@ -337,6 +349,13 @@ private fun NextSessionCard(day: CoachDay, data: TrainingData, doneThisWeek: Int
                 color = Color.White, style = MaterialTheme.typography.headlineMedium,
             )
             Text(day.musclesText, color = Color.White.copy(alpha = 0.9f), style = MaterialTheme.typography.bodyLarge)
+            if (exercises.isNotEmpty()) {
+                val totalSets = exercises.sumOf { it.sets }
+                Text(
+                    tr("⏱ ≈ ${durationLabel(Coach.estimateMinutes(exercises))} · $totalSets séries", "⏱ ≈ ${durationLabel(Coach.estimateMinutes(exercises))} · $totalSets sets"),
+                    color = Color.White, style = MaterialTheme.typography.labelLarge, modifier = Modifier.padding(top = 4.dp),
+                )
+            }
             Spacer(Modifier.height(12.dp))
             exercises.firstOrNull()?.let {
                 Row(verticalAlignment = Alignment.Top) {
@@ -386,5 +405,51 @@ private fun NextSessionCard(day: CoachDay, data: TrainingData, doneThisWeek: Int
                 Text(tr("C'est parti !", "Let's go!"), style = MaterialTheme.typography.titleMedium)
             }
         }
+    }
+}
+
+/** « 1 h 30 », « 45 min ». */
+internal fun durationLabel(minutes: Int): String = when {
+    minutes < 60 -> "$minutes min"
+    minutes % 60 == 0 -> "${minutes / 60} h"
+    else -> "${minutes / 60} h ${(minutes % 60).toString().padStart(2, '0')}"
+}
+
+/** Séries faites cette semaine pour chaque muscle, comparées à l'objectif. */
+@Composable
+private fun WeeklyVolumeCard(muscles: Set<TargetMuscle>, plan: List<CoachDay>, data: TrainingData, minutes: Int) {
+    val targets = remember(muscles, plan, minutes) { Coach.weeklyTargets(muscles, plan.size.coerceAtLeast(1), minutes) }
+    val done = remember(data, muscles) { muscles.associateWith { Coach.weeklySetsDone(data, it) } }
+    PanelCard {
+        Text(tr("Volume de la semaine", "This week's volume"), style = MaterialTheme.typography.titleMedium)
+        Text(
+            tr("Séries effectives par muscle (lundi → dimanche). C'est le volume qui fait grossir le muscle.",
+                "Working sets per muscle (Monday → Sunday). Volume is what builds muscle."),
+            style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+        Spacer(Modifier.height(8.dp))
+        TargetMuscle.entries.filter { it in muscles }.forEach { m ->
+            val target = targets[m] ?: Coach.weeklySets(m)
+            val n = done[m] ?: 0
+            Column(Modifier.padding(vertical = 5.dp)) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text(m.label, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.weight(1f))
+                    Text(
+                        "$n / $target" + if (n >= target) " ✓" else "",
+                        style = MaterialTheme.typography.labelLarge,
+                        color = if (n >= target) MuscleRed else MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+                Spacer(Modifier.height(4.dp))
+                LinearProgressIndicator(
+                    progress = { (n.toFloat() / target.coerceAtLeast(1)).coerceIn(0f, 1f) },
+                    color = MuscleRed,
+                    trackColor = MaterialTheme.colorScheme.surfaceVariant,
+                    modifier = Modifier.fillMaxWidth().height(6.dp).clip(RoundedCornerShape(50)),
+                )
+            }
+        }
+        Spacer(Modifier.height(6.dp))
+        Text("💡 " + Coach.effortTip, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
 }
