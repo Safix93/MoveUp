@@ -19,6 +19,7 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.outlined.Code
 import androidx.compose.material.icons.outlined.DarkMode
 import androidx.compose.material.icons.outlined.FitnessCenter
@@ -28,6 +29,7 @@ import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.SegmentedButton
 import androidx.compose.material3.SegmentedButtonDefaults
@@ -49,7 +51,7 @@ import com.moveup.app.i18n.tr
 import com.moveup.app.ui.MainViewModel
 
 @Composable
-fun SettingsScreen(vm: MainViewModel, onManageExercises: () -> Unit) {
+fun SettingsScreen(vm: MainViewModel, onBack: () -> Unit, onManageExercises: () -> Unit) {
     val settings by vm.settings.collectAsStateWithLifecycle()
     val s = settings ?: return
     val context = LocalContext.current
@@ -63,7 +65,10 @@ fun SettingsScreen(vm: MainViewModel, onManageExercises: () -> Unit) {
             .padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp),
     ) {
-        Text(tr("Réglages", "Settings"), style = MaterialTheme.typography.headlineMedium)
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, tr("Retour", "Back")) }
+            Text(tr("Réglages", "Settings"), style = MaterialTheme.typography.headlineMedium)
+        }
 
         Group(tr("Entraînement", "Training")) {
             SettingRow(

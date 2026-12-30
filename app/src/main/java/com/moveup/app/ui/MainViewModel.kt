@@ -12,6 +12,7 @@ import com.moveup.app.data.Goal
 import com.moveup.app.data.MuscleGroup
 import com.moveup.app.data.Settings
 import com.moveup.app.data.ThemeMode
+import com.moveup.app.domain.TargetMuscle
 import com.moveup.app.domain.TrainingData
 import com.moveup.app.i18n.AppLanguage
 import kotlinx.coroutines.flow.SharingStarted
@@ -71,6 +72,10 @@ class MainViewModel(app: MoveUpApp) : ViewModel() {
     // ---------- Réglages ----------
     fun setTheme(mode: ThemeMode) = viewModelScope.launch { settingsRepo.setTheme(mode) }
     fun setLanguage(language: AppLanguage) = viewModelScope.launch { settingsRepo.setLanguage(language) }
+
+    // ---------- Coach ----------
+    fun setCoach(muscles: Set<TargetMuscle>, days: Int) =
+        viewModelScope.launch { settingsRepo.setCoach(TargetMuscle.serialize(muscles), days.coerceIn(1, 6)) }
 
     companion object {
         val Factory: ViewModelProvider.Factory = viewModelFactory {

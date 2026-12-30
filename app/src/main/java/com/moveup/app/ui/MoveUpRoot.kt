@@ -14,6 +14,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.TrendingUp
 import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.outlined.EmojiPeople
 import androidx.compose.material.icons.outlined.FitnessCenter
 import androidx.compose.material.icons.outlined.Flag
 import androidx.compose.material.icons.outlined.Home
@@ -44,6 +45,8 @@ import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
 import com.moveup.app.i18n.tr
+import com.moveup.app.ui.screens.CoachScreen
+import com.moveup.app.ui.screens.CoachSessionScreen
 import com.moveup.app.ui.screens.ExerciseDetailScreen
 import com.moveup.app.ui.screens.ExercisesScreen
 import com.moveup.app.ui.screens.GoalEditorScreen
@@ -56,10 +59,10 @@ import com.moveup.app.ui.screens.WorkoutsScreen
 
 private enum class Tab(val route: String, private val fr: String, private val en: String, val icon: ImageVector) {
     HOME("home", "Accueil", "Home", Icons.Outlined.Home),
+    COACH("coach", "Coach", "Coach", Icons.Outlined.EmojiPeople),
     WORKOUTS("workouts", "Séances", "Workouts", Icons.Outlined.FitnessCenter),
     PROGRESS("progress", "Progrès", "Progress", Icons.AutoMirrored.Outlined.TrendingUp),
-    GOALS("goals", "Objectifs", "Goals", Icons.Outlined.Flag),
-    SETTINGS("settings", "Réglages", "Settings", Icons.Outlined.Settings);
+    GOALS("goals", "Objectifs", "Goals", Icons.Outlined.Flag);
 
     val label: String get() = tr(fr, en)
 }
@@ -68,6 +71,8 @@ private const val WORKOUT = "workout/{id}"
 private const val EXERCISE = "exercise/{id}"
 private const val EXERCISES = "exercises"
 private const val GOAL_EDIT = "goal-edit/{id}" // id = 0 : nouvel objectif
+private const val SETTINGS = "settings"
+private const val COACH_SESSION = "coach-session/{id}/{day}"
 
 @Composable
 fun MoveUpRoot(vm: MainViewModel) {
@@ -83,6 +88,7 @@ fun MoveUpRoot(vm: MainViewModel) {
 
     fun go(tab: Tab) = nav.navigateTab(tab.route)
     fun newWorkout() = vm.startWorkout { id -> nav.navigate("workout/$id") }
+    fun startCoach(day: Int) = vm.startWorkout { id -> nav.navigate("coach-session/$id/$day") }
 
     Row(Modifier.fillMaxSize()) {
         if (isWide && showChrome) {
@@ -103,6 +109,12 @@ fun MoveUpRoot(vm: MainViewModel) {
                         label = { Text(tab.label) },
                     )
                 }
+                NavigationRailItem(
+                    selected = false,
+                    onClick = { nav.navigate(SETTINGS) },
+                    icon = { Icon(Icons.Outlined.Settings, null) },
+                    label = { Text(tr("Réglages", "Settings")) },
+                )
             }
         }
 
@@ -157,10 +169,16 @@ fun MoveUpRoot(vm: MainViewModel) {
                     HomeScreen(
                         vm, columns,
                         onStart = { newWorkout() },
+                        onCoach = { go(Tab.COACH) },
+                        onStartCoach = { startCoach(it) },
+                        onSettings = { nav.navigate(SETTINGS) },
                         onOpenWorkout = { nav.navigate("workout/$it") },
                         onOpenExercise = { nav.navigate("exercise/$it") },
                         onSeeAll = { go(Tab.WORKOUTS) },
                     )
+                }
+                composable(Tab.COACH.route) {
+                    CoachScreen(vm, columns, onStartSession = { startCoach(it) })
                 }
                 composable(Tab.WORKOUTS.route) {
                     WorkoutsScreen(vm, columns, onOpen = { nav.navigate("workout/$it") })
@@ -175,8 +193,22 @@ fun MoveUpRoot(vm: MainViewModel) {
                 composable(Tab.GOALS.route) {
                     GoalsScreen(vm, columns, onOpen = { nav.navigate("goal-edit/$it") }, onCreate = { nav.navigate("goal-edit/0") })
                 }
-                composable(Tab.SETTINGS.route) {
-                    SettingsScreen(vm, onManageExercises = { nav.navigate(EXERCISES) })
+                composable(SETTINGS) {
+                    SettingsScreen(vm, onBack = { nav.popBackStack() }, onManageExercises = { nav.navigate(EXERCISES) })
+                }
+                composable(
+                    COACH_SESSION,
+                    arguments = listOf(navArgument("id") { type = NavType.LongType }, navArgument("day") { type = NavType.IntType }),
+                ) { entry ->
+                    val id = entry.arguments?.getLong("id") ?: return@composable
+                    val day = entry.arguments?.getInt("day") ?: 0
+                    CoachSessionScreen(
+                        vm, id, day, snackbar,
+                        onBack = { nav.popBackStack() },
+                        onFinish = { workoutId ->
+                            nav.navigate("workout/$workoutId") { popUpTo(COACH_SESSION) { inclusive = true } }
+                        },
+                    )
                 }
                 composable(WORKOUT, arguments = listOf(navArgument("id") { type = NavType.LongType })) { entry ->
                     val id = entry.arguments?.getLong("id") ?: return@composable

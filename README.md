@@ -9,6 +9,7 @@
 
 ## Fonctionnalités
 
+- **Coach 🧑‍🏫 :** touchez les cartes des muscles à travailler (le muscle s'affiche en rouge sur une silhouette) et indiquez combien de séances vous faites par semaine. Le coach crée votre programme, puis vous guide pendant la séance : *« On commence par les pectoraux avec le développé couché : 3 × 10 à 52,5 kg »*. Il augmente la charge quand toutes les séries sont réussies et lance un minuteur de repos entre les séries.
 - **Séances :** choisissez une machine ou un exercice, puis notez vos séries en deux touches, par exemple *3 × 10 à 50 kg*. MoveUp pré-remplit avec ce que vous avez fait la dernière fois.
 - **Suivi des charges :** pour chaque exercice, une courbe montre l'évolution de la charge, du 1RM estimé ou du volume. Exemple : développé couché à 50 kg, puis 55 kg deux semaines plus tard, soit *+5 kg (+10 %)*.
 - **Records 🏆 :** chaque nouvelle charge maximale est signalée pendant la séance et listée sur l'accueil.
