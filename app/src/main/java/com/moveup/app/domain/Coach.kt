@@ -2,6 +2,7 @@ package com.moveup.app.domain
 
 import com.moveup.app.data.Exercise
 import com.moveup.app.data.MuscleGroup
+import com.moveup.app.data.Presets
 import com.moveup.app.data.Workout
 import com.moveup.app.i18n.tr
 import com.moveup.app.util.formatShort
@@ -40,7 +41,7 @@ enum class TargetMuscle(
         listOf("incline_press", "dumbbell_press", "cable_fly"),
         setOf(MuscleGroup.CHEST), 10, 90),
     CHEST("chest", "Pectoraux (milieu et bas)", "Mid & lower chest", "les pectoraux", true, BodyRegion.CHEST, true, 0,
-        listOf("bench_press", "dumbbell_press", "pec_deck", "decline_press", "cable_fly", "dips"),
+        listOf("bench_press", "pec_deck", "dumbbell_press", "decline_press", "cable_fly", "dips"),
         setOf(MuscleGroup.CHEST), 10, 120),
     SERRATUS("serratus", "Dentelé antérieur", "Serratus anterior", "le dentelé", true, BodyRegion.SERRATUS, false, 0,
         listOf("straight_arm_pulldown", "dumbbell_pullover"),
@@ -55,7 +56,7 @@ enum class TargetMuscle(
         listOf("triceps_pushdown", "dips", "overhead_triceps", "close_grip_bench", "skull_crusher"),
         setOf(MuscleGroup.ARMS), 12, 75),
     LATS("lats", "Grand dorsal", "Lats", "le grand dorsal", false, BodyRegion.LATS, true, 1,
-        listOf("lat_pulldown", "pull_up", "seated_row", "straight_arm_pulldown", "barbell_row", "dumbbell_row"),
+        listOf("lat_pulldown", "seated_row", "pull_up", "barbell_row", "dumbbell_row", "straight_arm_pulldown"),
         setOf(MuscleGroup.BACK), 10, 120),
     TERES_MAJOR("teres_major", "Grand rond", "Teres major", "le grand rond", false, BodyRegion.TERES_MAJOR, false, 1,
         listOf("lat_pulldown", "seated_row", "dumbbell_row"),
@@ -85,7 +86,7 @@ enum class TargetMuscle(
         listOf("back_extension", "deadlift", "romanian_deadlift"),
         emptySet(), 12, 90),
     QUADS("quads", "Quadriceps", "Quads", "les quadriceps", true, BodyRegion.QUADS, true, 2,
-        listOf("squat", "leg_press", "leg_extension", "bulgarian_split_squat", "lunges"),
+        listOf("squat", "leg_extension", "leg_press", "bulgarian_split_squat", "lunges"),
         setOf(MuscleGroup.LEGS), 10, 120),
     HAMSTRINGS("hamstrings", "Ischio-jambiers", "Hamstrings", "les ischio-jambiers", false, BodyRegion.HAMSTRINGS, false, 2,
         listOf("leg_curl", "romanian_deadlift"),
@@ -200,13 +201,31 @@ object Coach {
     const val MAX_MUSCLES_PER_SESSION = 8
 
     /**
+     * Ordre logique dans une séance : d'abord les gros muscles et les exercices polyarticulaires
+     * (pectoraux, dos, jambes), puis les épaules, puis les bras et les petits muscles,
+     * les lombaires (pour ne pas les fatiguer avant les squats) et les abdos à la fin.
+     */
+    val SESSION_ORDER: List<TargetMuscle> = listOf(
+        TargetMuscle.CHEST, TargetMuscle.CHEST_UPPER, TargetMuscle.LATS, TargetMuscle.RHOMBOIDS,
+        TargetMuscle.QUADS, TargetMuscle.GLUTES, TargetMuscle.HAMSTRINGS,
+        TargetMuscle.FRONT_DELTS, TargetMuscle.TERES_MAJOR, TargetMuscle.MID_TRAPS,
+        TargetMuscle.SIDE_DELTS, TargetMuscle.REAR_DELTS, TargetMuscle.TRAPS, TargetMuscle.SERRATUS,
+        TargetMuscle.TRICEPS, TargetMuscle.BICEPS, TargetMuscle.FOREARMS, TargetMuscle.ROTATOR_CUFF,
+        TargetMuscle.GLUTE_MED, TargetMuscle.ADDUCTORS, TargetMuscle.CALVES, TargetMuscle.SOLEUS, TargetMuscle.TIBIALIS,
+        TargetMuscle.LOWER_BACK, TargetMuscle.HIP_FLEXORS, TargetMuscle.ABS, TargetMuscle.OBLIQUES,
+    )
+
+    private fun inSessionOrder(muscles: Collection<TargetMuscle>): List<TargetMuscle> =
+        muscles.sortedBy { SESSION_ORDER.indexOf(it) }
+
+    /**
      * Répartit les muscles choisis sur [perWeek] séances : poussée (pectoraux, épaules, triceps),
      * tirage (dos, biceps) et jambes, en alternance ; les abdos vont sur les séances les plus légères.
      */
     fun plan(muscles: Set<TargetMuscle>, perWeek: Int): List<CoachDay> {
         if (muscles.isEmpty() || perWeek <= 0) return emptyList()
         val ordered = TargetMuscle.entries.filter { it in muscles }
-        if (perWeek == 1) return listOf(CoachDay(0, ordered))
+        if (perWeek == 1) return listOf(CoachDay(0, inSessionOrder(ordered)))
 
         val blocks = ordered.filter { it.group != 3 }.groupBy { it.group }.toSortedMap().values.toList()
         val core = ordered.filter { it.group == 3 }
@@ -221,7 +240,7 @@ object Coach {
             val lightest = days.indices.sortedWith(compareBy({ days[it].size }, { it }))
             lightest.take(if (perWeek >= 4) 2 else 1).forEach { days[it] += core }
         }
-        return days.mapIndexed { i, m -> CoachDay(i, TargetMuscle.entries.filter { it in m }) }
+        return days.mapIndexed { i, m -> CoachDay(i, inSessionOrder(m.toSet())) }
     }
 
     /** Combien de fois par semaine un muscle est travaillé dans le programme. */
@@ -267,7 +286,7 @@ object Coach {
             // Trop de muscles pour une séance : on garde ceux qui se reposent depuis le plus longtemps
             val keep = day.muscles.sortedBy { lastTrained(data, it, current?.id) ?: LocalDate.MIN }.take(MAX_MUSCLES_PER_SESSION).toSet()
             day.muscles.filter { it in keep }
-        }
+        }.let { inSessionOrder(it) }
         val doneCount = rows.groupBy { it.set.exerciseId }.mapValues { (_, v) -> v.map { it.set.workoutId }.distinct().size }
         val used = mutableSetOf<Long>()
         val extra = if (muscles.size <= 2) 1 else 0
@@ -283,12 +302,16 @@ object Coach {
                         .thenBy { it.id }
                 )
                 .take(n)
+                // Dans un même muscle : le gros exercice avant l'isolation, quel que soit l'historique
+                .sortedBy { e -> muscle.presets.indexOf(e.presetKey).let { if (it < 0) 99 else it } }
             used += candidates.map { it.id }
             candidates.map { e ->
                 val history = Training.history(e.id, rows)
                 suggest(muscle, e, history.lastOrNull())
             }
         }
+            // Tous les exercices polyarticulaires d'abord, puis les isolations (ordre des muscles conservé)
+            .sortedBy { if (Presets.isCompound(it.exercise.presetKey)) 0 else 1 }
     }
 
     /** Surcharge progressive : +2,5 kg (ou +1 kg sous 20 kg) si toutes les séries ont été réussies. */

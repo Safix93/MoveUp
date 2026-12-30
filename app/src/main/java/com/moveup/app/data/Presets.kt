@@ -103,6 +103,19 @@ object Presets {
         "rotary_torso" to "russian_twist", "cable_woodchop" to "russian_twist",
     )
 
+    /**
+     * Exercices polyarticulaires (plusieurs articulations, charges lourdes) : à faire en début de séance,
+     * avant les exercices d'isolation.
+     */
+    val compound: Set<String> = setOf(
+        "bench_press", "incline_press", "decline_press", "dumbbell_press", "dips",
+        "lat_pulldown", "pull_up", "seated_row", "barbell_row", "dumbbell_row", "deadlift",
+        "overhead_press", "close_grip_bench",
+        "squat", "leg_press", "lunges", "bulgarian_split_squat", "romanian_deadlift", "hip_thrust",
+    )
+
+    fun isCompound(key: String?): Boolean = key != null && (key in compound || aliases[key] in compound)
+
     private val byKey = all.associateBy { it.key }
 
     fun get(key: String): Preset? = byKey[key] ?: aliases[key]?.let { byKey[it] }

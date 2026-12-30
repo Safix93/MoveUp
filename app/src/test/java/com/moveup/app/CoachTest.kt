@@ -78,6 +78,45 @@ class CoachTest {
         }
     }
 
+    @Test fun sessionOrderIsLogical() {
+        // Tous les muscles ont une place dans l'ordre de séance
+        assertEquals(TargetMuscle.entries.toSet(), Coach.SESSION_ORDER.toSet())
+        val push = Coach.plan(setOf(TargetMuscle.SERRATUS, TRICEPS, TargetMuscle.SIDE_DELTS, CHEST, TargetMuscle.CHEST_UPPER, FRONT_DELTS), 1)[0]
+        assertEquals(
+            listOf(CHEST, TargetMuscle.CHEST_UPPER, FRONT_DELTS, TargetMuscle.SIDE_DELTS, TargetMuscle.SERRATUS, TRICEPS),
+            push.muscles,
+        )
+        val full = Coach.plan(setOf(ABS, BICEPS, QUADS, TargetMuscle.LOWER_BACK, LATS, CHEST), 1)[0]
+        assertEquals(listOf(CHEST, LATS, QUADS, BICEPS, TargetMuscle.LOWER_BACK, ABS), full.muscles)
+    }
+
+    @Test fun compoundComesBeforeIsolationEvenIfIsolationIsMoreFrequent() {
+        val fly = Exercise(id = 9, name = "Fly", presetKey = "pec_deck", muscle = MuscleGroup.CHEST)
+        val withFly = TrainingData(all + fly, emptyList(), emptyList()).let { base ->
+            val w = Workout(id = 1, date = today.minusDays(3))
+            val rows = (1..3).map { SetRow(WorkoutSet(id = it.toLong(), workoutId = 1, exerciseId = fly.id, position = it, reps = 12, weightKg = 30.0), w.date) }
+            TrainingData(base.exercises, listOf(w), rows)
+        }
+        val day = Coach.plan(setOf(CHEST, TRICEPS, LATS), 1)[0]
+        val chest = Coach.session(day, withFly).filter { it.muscle == CHEST }.map { it.exercise.presetKey }
+        assertEquals(listOf("bench_press", "pec_deck"), chest)
+    }
+
+    @Test fun allCompoundsBeforeIsolations() {
+        val ex = com.moveup.app.data.Presets.all.mapIndexed { i, p -> Exercise(id = i + 1L, name = p.fr, presetKey = p.key, muscle = p.muscle) }
+        val data = TrainingData(ex, emptyList(), emptyList())
+        val day = Coach.plan(setOf(CHEST, TargetMuscle.CHEST_UPPER, FRONT_DELTS, TargetMuscle.SIDE_DELTS, TRICEPS), 1)[0]
+        assertEquals(
+            listOf("bench_press", "incline_press", "overhead_press", "pec_deck", "lateral_raise", "triceps_pushdown"),
+            Coach.session(day, data).map { it.exercise.presetKey },
+        )
+        val legs = Coach.plan(setOf(QUADS, TargetMuscle.GLUTES, TargetMuscle.HAMSTRINGS, TargetMuscle.CALVES), 1)[0]
+        assertEquals(
+            listOf("squat", "hip_thrust", "leg_extension", "leg_curl", "calf_raise"),
+            Coach.session(legs, data).map { it.exercise.presetKey },
+        )
+    }
+
     @Test fun parsesSavedMuscles() {
         assertEquals(setOf(CHEST, BICEPS), TargetMuscle.parse("biceps,chest,unknown"))
         assertEquals("chest,biceps", TargetMuscle.serialize(setOf(BICEPS, CHEST)))
