@@ -26,6 +26,9 @@ import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.outlined.Timer
 import androidx.compose.material3.Button
+import androidx.compose.material3.AlertDialog
+import com.moveup.app.domain.Training
+import com.moveup.app.ui.components.ExercisePickerDialog
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -88,6 +91,10 @@ fun CoachSessionScreen(
     var index by rememberSaveable { mutableIntStateOf(0) }
     var restEnd by rememberSaveable { mutableLongStateOf(0L) }
     var dialog by remember { mutableStateOf<SetDialogRequest?>(null) }
+    // Exercices remplacés pendant la séance : "index:idExercice;index:idExercice"
+    var swaps by rememberSaveable { mutableStateOf("") }
+    var choosingSwap by remember { mutableStateOf(false) }
+    var fullPicker by remember { mutableStateOf(false) }
 
     fun leave() {
         vm.discardIfEmpty(workoutId)
@@ -111,8 +118,20 @@ fun CoachSessionScreen(
         if (data == null || workout == null || day == null) return@Column
 
         // Programme figé au début de la séance (les séries du jour ne changent pas les conseils)
-        val exercises: List<PlannedExercise> = remember(day, workout.id) { Coach.session(day, data, workout) }
-        if (exercises.isEmpty()) return@Column
+        val proposed: List<PlannedExercise> = remember(day, workout.id) { Coach.session(day, data, workout) }
+        if (proposed.isEmpty()) return@Column
+        // Remplace les exercices changés par l'utilisateur (le conseil de charge suit le nouvel exercice)
+        val swapMap = parseSwaps(swaps)
+        val exercises = proposed.mapIndexed { n, planned ->
+            swapMap[n]?.let { id -> data.exercisesById[id] }?.let { e ->
+                val history = Training.history(e.id, data.rows.filter { it.set.workoutId != workout.id })
+                Coach.suggest(planned.muscle, e, history.lastOrNull())
+            } ?: planned
+        }
+        fun swapTo(exerciseId: Long) {
+            swaps = serializeSwaps(swapMap + (index.coerceIn(0, exercises.lastIndex) to exerciseId))
+            restEnd = 0L
+        }
         val i = index.coerceIn(0, exercises.lastIndex)
         val p = exercises[i]
         val allSets = data.setsByWorkout[workout.id].orEmpty()
@@ -172,6 +191,9 @@ fun CoachSessionScreen(
                         Spacer(Modifier.height(4.dp))
                         Text(p.targetText, style = MaterialTheme.typography.headlineMedium)
                     }
+                }
+                TextButton(onClick = { choosingSwap = true }) {
+                    Text(tr("🔄 Changer d'exercice", "🔄 Change exercise"))
                 }
                 Spacer(Modifier.height(10.dp))
                 // Conseil du coach : c'est toi qui choisis la charge que tu notes
@@ -253,6 +275,48 @@ fun CoachSessionScreen(
             Spacer(Modifier.height(24.dp))
         }
 
+        if (choosingSwap) {
+            val alternatives = data.exercises
+                .filter { it.id != p.exercise.id && p.muscle in Coach.musclesOf(it) }
+                .sortedBy { e -> p.muscle.presets.indexOf(e.presetKey).let { if (it < 0) 99 else it } }
+            AlertDialog(
+                onDismissRequest = { choosingSwap = false },
+                title = { Text(tr("Remplacer ${p.exercise.displayName}", "Replace ${p.exercise.displayName}")) },
+                text = {
+                    Column(Modifier.verticalScroll(rememberScrollState())) {
+                        Text(
+                            tr("Autres exercices pour ${p.muscle.labelThe} :", "Other exercises for ${p.muscle.labelThe}:"),
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                        alternatives.forEach { e ->
+                            Text(
+                                e.displayName,
+                                style = MaterialTheme.typography.bodyLarge,
+                                modifier = Modifier.fillMaxWidth().clickable { choosingSwap = false; swapTo(e.id) }.padding(vertical = 12.dp),
+                            )
+                            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+                        }
+                        TextButton(onClick = { choosingSwap = false; fullPicker = true }) {
+                            Text(tr("Autre exercice…", "Another exercise…"))
+                        }
+                    }
+                },
+                confirmButton = {},
+                dismissButton = { TextButton(onClick = { choosingSwap = false }) { Text(tr("Annuler", "Cancel")) } },
+            )
+        }
+
+        if (fullPicker) {
+            ExercisePickerDialog(
+                exercises = data.exercises,
+                recentIds = emptyList(),
+                onPick = { fullPicker = false; swapTo(it.id) },
+                onCreate = { name, muscle -> fullPicker = false; vm.createExercise(name, muscle) { id -> swapTo(id) } },
+                onDismiss = { fullPicker = false },
+            )
+        }
+
         dialog?.let { req ->
             val editing = req.set
             SetsDialog(
@@ -275,6 +339,17 @@ fun CoachSessionScreen(
         }
     }
 }
+
+/** "0:12;3:40" → {0 → 12, 3 → 40} */
+private fun parseSwaps(text: String): Map<Int, Long> =
+    text.split(';').mapNotNull { part ->
+        val (i, id) = part.split(':').takeIf { it.size == 2 } ?: return@mapNotNull null
+        val n = i.toIntOrNull() ?: return@mapNotNull null
+        val e = id.toLongOrNull() ?: return@mapNotNull null
+        n to e
+    }.toMap()
+
+private fun serializeSwaps(map: Map<Int, Long>): String = map.entries.joinToString(";") { "${it.key}:${it.value}" }
 
 /** Demande d'ouverture du dialogue : [set] = série à modifier, null = nouvelle série. */
 private data class SetDialogRequest(val set: WorkoutSet?)
