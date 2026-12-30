@@ -8,16 +8,15 @@ import com.moveup.app.util.formatShort
 import com.moveup.app.util.formatWeight
 import java.time.LocalDate
 
-/** Zones dessinées sur la silhouette. */
+/** Zones dessinées sur la silhouette (une par muscle). */
 enum class BodyRegion {
-    CHEST, FRONT_DELTS, SIDE_DELTS, REAR_DELTS, BICEPS, TRICEPS, FOREARMS,
-    TRAPS, MID_TRAPS, ROTATOR_CUFF, TERES_MAJOR, LATS, LOWER_BACK,
-    ABS, OBLIQUES, QUADS, ADDUCTORS, HAMSTRINGS, GLUTES, CALVES,
+    CHEST_UPPER, CHEST, SERRATUS, FRONT_DELTS, SIDE_DELTS, TRICEPS, LATS, TERES_MAJOR, TRAPS, MID_TRAPS, RHOMBOIDS, ROTATOR_CUFF, REAR_DELTS, BICEPS, FOREARMS, LOWER_BACK, QUADS, HAMSTRINGS, GLUTES, GLUTE_MED, ADDUCTORS, HIP_FLEXORS, CALVES, SOLEUS, TIBIALIS, ABS, OBLIQUES,
 }
 
 /**
  * Muscle ciblé par le coach. `key` est stocké dans les préférences : ne jamais le renommer.
  * [group] : 0 = poussée, 1 = tirage, 2 = jambes, 3 = gainage (sert à répartir les séances).
+ * [presets] : exercices, machines des salles On Air en premier.
  */
 enum class TargetMuscle(
     val key: String,
@@ -29,7 +28,6 @@ enum class TargetMuscle(
     val region: BodyRegion,
     val big: Boolean,
     val group: Int,
-    /** Exercices prédéfinis, du plus complet au plus ciblé. */
     val presets: List<String>,
     /** Groupes des exercices personnalisés rattachés à ce muscle. */
     val fallback: Set<MuscleGroup>,
@@ -38,41 +36,47 @@ enum class TargetMuscle(
     /** Repos entre deux séries (secondes). */
     val restSec: Int,
 ) {
-    // Poussée
-    CHEST("chest", "Pectoraux", "Chest", "les pectoraux", true, BodyRegion.CHEST, true, 0,
-        listOf("bench_press", "incline_press", "dumbbell_press", "chest_press", "pec_deck", "cable_fly", "dips"),
+    CHEST_UPPER("chest_upper", "Pectoraux (haut)", "Upper chest", "le haut des pectoraux", true, BodyRegion.CHEST_UPPER, false, 0,
+        listOf("hs_iso_incline", "cable_fly_low", "incline_press"),
+        setOf(MuscleGroup.CHEST), 10, 90),
+    CHEST("chest", "Pectoraux (milieu et bas)", "Mid & lower chest", "les pectoraux", true, BodyRegion.CHEST, true, 0,
+        listOf("hs_iso_bench", "chest_press", "hs_wide_chest", "hs_iso_decline", "pec_deck", "assist_dip", "cable_fly", "bench_press", "dumbbell_press", "dips"),
         setOf(MuscleGroup.CHEST), 10, 120),
+    SERRATUS("serratus", "Dentelé antérieur", "Serratus anterior", "le dentelé", true, BodyRegion.SERRATUS, false, 0,
+        listOf("straight_arm_pulldown", "dumbbell_pullover"),
+        emptySet(), 12, 60),
     FRONT_DELTS("front_delts", "Épaules (avant)", "Front delts", "l'avant des épaules", true, BodyRegion.FRONT_DELTS, false, 0,
-        listOf("overhead_press", "shoulder_press_machine", "front_raise"),
+        listOf("hs_iso_shoulder", "shoulder_press_machine", "overhead_press", "front_raise"),
         setOf(MuscleGroup.SHOULDERS), 10, 90),
     SIDE_DELTS("side_delts", "Épaules (côté)", "Side delts", "le côté des épaules", true, BodyRegion.SIDE_DELTS, false, 0,
-        listOf("lateral_raise", "upright_row"),
+        listOf("insignia_lateral_raise", "cable_lateral_raise", "lateral_raise", "upright_row"),
         setOf(MuscleGroup.SHOULDERS), 12, 75),
     TRICEPS("triceps", "Triceps", "Triceps", "les triceps", false, BodyRegion.TRICEPS, false, 0,
-        listOf("triceps_pushdown", "close_grip_bench", "skull_crusher", "overhead_triceps"),
+        listOf("insignia_triceps", "hs_seated_dip", "triceps_pushdown", "overhead_triceps", "close_grip_bench", "skull_crusher"),
         setOf(MuscleGroup.ARMS), 12, 75),
-    // Tirage
     LATS("lats", "Grand dorsal", "Lats", "le grand dorsal", false, BodyRegion.LATS, true, 1,
-        listOf("lat_pulldown", "pull_up", "seated_row", "barbell_row", "dumbbell_row"),
+        listOf("hs_front_pulldown", "lat_pulldown", "assist_chin", "hs_low_row", "pull_up", "straight_arm_pulldown", "barbell_row", "dumbbell_row"),
         setOf(MuscleGroup.BACK), 10, 120),
     TERES_MAJOR("teres_major", "Grand rond", "Teres major", "le grand rond", false, BodyRegion.TERES_MAJOR, false, 1,
-        listOf("dumbbell_row", "seated_row", "lat_pulldown"),
+        listOf("hs_wide_pulldown", "hs_low_row", "dumbbell_row", "seated_row"),
         emptySet(), 12, 75),
     TRAPS("traps", "Trapèzes (supérieur)", "Upper traps", "le haut des trapèzes", false, BodyRegion.TRAPS, false, 1,
-        listOf("shrug", "upright_row"),
+        listOf("smith_shrug", "shrug", "upright_row"),
         emptySet(), 12, 75),
-    MID_TRAPS("mid_traps", "Trapèzes (moyen et inférieur)", "Middle & lower traps", "le milieu du dos", false, BodyRegion.MID_TRAPS, false, 1,
-        listOf("face_pull", "prone_y_raise", "seated_row"),
+    MID_TRAPS("mid_traps", "Trapèzes (moyen et inférieur)", "Middle & lower traps", "le milieu des trapèzes", false, BodyRegion.MID_TRAPS, false, 1,
+        listOf("hs_high_row", "face_pull", "prone_y_raise"),
         emptySet(), 12, 75),
-    ROTATOR_CUFF("rotator_cuff", "Infra-épineux et petit rond", "Infraspinatus & teres minor", "l'infra-épineux et le petit rond", false,
-        BodyRegion.ROTATOR_CUFF, false, 1,
+    RHOMBOIDS("rhomboids", "Rhomboïdes", "Rhomboids", "les rhomboïdes", false, BodyRegion.RHOMBOIDS, false, 1,
+        listOf("hs_iso_row", "insignia_row", "seated_row", "barbell_row"),
+        setOf(MuscleGroup.BACK), 12, 90),
+    ROTATOR_CUFF("rotator_cuff", "Infra-épineux et petit rond", "Infraspinatus & teres minor", "l'infra-épineux et le petit rond", false, BodyRegion.ROTATOR_CUFF, false, 1,
         listOf("external_rotation", "face_pull"),
         emptySet(), 15, 60),
     REAR_DELTS("rear_delts", "Épaules (arrière)", "Rear delts", "l'arrière des épaules", false, BodyRegion.REAR_DELTS, false, 1,
         listOf("rear_delt_fly", "face_pull"),
         emptySet(), 15, 60),
     BICEPS("biceps", "Biceps", "Biceps", "les biceps", true, BodyRegion.BICEPS, false, 1,
-        listOf("dumbbell_curl", "barbell_curl", "preacher_curl", "hammer_curl"),
+        listOf("insignia_biceps_curl", "cable_curl", "dumbbell_curl", "barbell_curl", "preacher_curl", "hammer_curl"),
         setOf(MuscleGroup.ARMS), 12, 75),
     FOREARMS("forearms", "Avant-bras", "Forearms", "les avant-bras", true, BodyRegion.FOREARMS, false, 1,
         listOf("wrist_curl", "reverse_curl", "hammer_curl"),
@@ -80,28 +84,38 @@ enum class TargetMuscle(
     LOWER_BACK("lower_back", "Lombaires", "Lower back", "les lombaires", false, BodyRegion.LOWER_BACK, false, 1,
         listOf("back_extension", "deadlift", "romanian_deadlift"),
         emptySet(), 12, 90),
-    // Jambes
     QUADS("quads", "Quadriceps", "Quads", "les quadriceps", true, BodyRegion.QUADS, true, 2,
-        listOf("squat", "leg_press", "bulgarian_split_squat", "leg_extension", "lunges"),
+        listOf("hs_linear_leg_press", "hs_hack_squat", "insignia_arc_leg_press", "leg_press", "hs_v_squat", "hs_belt_squat", "leg_extension", "hs_iso_leg_extension", "smith_squat", "squat", "bulgarian_split_squat", "lunges"),
         setOf(MuscleGroup.LEGS), 10, 120),
     HAMSTRINGS("hamstrings", "Ischio-jambiers", "Hamstrings", "les ischio-jambiers", false, BodyRegion.HAMSTRINGS, false, 2,
-        listOf("leg_curl", "romanian_deadlift"),
+        listOf("leg_curl", "prone_leg_curl", "hs_kneeling_leg_curl", "romanian_deadlift"),
         setOf(MuscleGroup.LEGS), 10, 90),
-    GLUTES("glutes", "Fessiers", "Glutes", "les fessiers", false, BodyRegion.GLUTES, false, 2,
-        listOf("hip_thrust", "glute_kickback", "abductor_machine"),
+    GLUTES("glutes", "Grand fessier", "Gluteus maximus", "les fessiers", false, BodyRegion.GLUTES, false, 2,
+        listOf("hs_glute_drive", "insignia_glute", "hip_thrust", "glute_kickback", "bulgarian_split_squat"),
         emptySet(), 10, 90),
+    GLUTE_MED("glute_med", "Moyen fessier (abducteurs)", "Gluteus medius (abductors)", "le moyen fessier", false, BodyRegion.GLUTE_MED, false, 2,
+        listOf("abductor_machine", "cable_hip_abduction"),
+        emptySet(), 15, 60),
     ADDUCTORS("adductors", "Adducteurs", "Adductors", "les adducteurs", true, BodyRegion.ADDUCTORS, false, 2,
         listOf("adductor_machine"),
         emptySet(), 15, 60),
-    CALVES("calves", "Mollets", "Calves", "les mollets", false, BodyRegion.CALVES, false, 2,
-        listOf("calf_raise", "seated_calf_raise"),
+    HIP_FLEXORS("hip_flexors", "Fléchisseurs de hanche (psoas)", "Hip flexors", "les fléchisseurs de hanche", true, BodyRegion.HIP_FLEXORS, false, 2,
+        listOf("knee_raise", "leg_raise"),
+        emptySet(), 12, 60),
+    CALVES("calves", "Mollets (jumeaux)", "Calves (gastrocnemius)", "les mollets", false, BodyRegion.CALVES, false, 2,
+        listOf("calf_raise", "leg_press_calf"),
         emptySet(), 15, 60),
-    // Gainage
-    ABS("abs", "Abdos", "Abs", "les abdos", true, BodyRegion.ABS, false, 3,
-        listOf("crunch", "cable_crunch", "leg_raise"),
+    SOLEUS("soleus", "Soléaire", "Soleus", "le soléaire", false, BodyRegion.SOLEUS, false, 2,
+        listOf("seated_calf_raise"),
+        emptySet(), 15, 60),
+    TIBIALIS("tibialis", "Jambier antérieur (tibias)", "Tibialis anterior", "le jambier antérieur", true, BodyRegion.TIBIALIS, false, 2,
+        listOf("tibialis_raise"),
+        emptySet(), 20, 45),
+    ABS("abs", "Abdos (grand droit)", "Abs (rectus abdominis)", "les abdos", true, BodyRegion.ABS, false, 3,
+        listOf("insignia_abdominal", "hs_ab_crunch", "cable_crunch", "leg_raise", "crunch"),
         setOf(MuscleGroup.CORE), 15, 60),
     OBLIQUES("obliques", "Obliques", "Obliques", "les obliques", true, BodyRegion.OBLIQUES, false, 3,
-        listOf("cable_woodchop", "russian_twist"),
+        listOf("rotary_torso", "cable_woodchop", "russian_twist"),
         setOf(MuscleGroup.CORE), 15, 60);
 
     val label: String get() = tr(fr, en)
@@ -109,6 +123,8 @@ enum class TargetMuscle(
 
     companion object {
         fun fromKey(key: String) = entries.firstOrNull { it.key == key }
+
+        fun of(region: BodyRegion): TargetMuscle = entries.first { it.region == region }
 
         /** "chest,back" → {CHEST, BACK} */
         fun parse(keys: String): Set<TargetMuscle> = keys.split(',').mapNotNull { fromKey(it.trim()) }.toSet()
@@ -180,6 +196,8 @@ data class PlannedExercise(
 }
 
 object Coach {
+    /** Au-delà, la séance serait trop longue : les autres muscles passent à la séance suivante. */
+    const val MAX_MUSCLES_PER_SESSION = 8
 
     /**
      * Répartit les muscles choisis sur [perWeek] séances : poussée (pectoraux, épaules, triceps),
@@ -245,12 +263,17 @@ object Coach {
     /** Exercices de la séance, dans l'ordre, avec la charge conseillée (historique hors séance en cours). */
     fun session(day: CoachDay, data: TrainingData, current: Workout? = null): List<PlannedExercise> {
         val rows = data.rows.filter { it.set.workoutId != current?.id }
+        val muscles = if (day.muscles.size <= MAX_MUSCLES_PER_SESSION) day.muscles else {
+            // Trop de muscles pour une séance : on garde ceux qui se reposent depuis le plus longtemps
+            val keep = day.muscles.sortedBy { lastTrained(data, it, current?.id) ?: LocalDate.MIN }.take(MAX_MUSCLES_PER_SESSION).toSet()
+            day.muscles.filter { it in keep }
+        }
         val doneCount = rows.groupBy { it.set.exerciseId }.mapValues { (_, v) -> v.map { it.set.workoutId }.distinct().size }
         val used = mutableSetOf<Long>()
-        val extra = if (day.muscles.size <= 2) 1 else 0
+        val extra = if (muscles.size <= 2) 1 else 0
         // Beaucoup de muscles dans la séance : un seul exercice par muscle pour rester raisonnable
-        val many = day.muscles.size >= 6
-        return day.muscles.flatMap { muscle ->
+        val many = muscles.size >= 6
+        return muscles.flatMap { muscle ->
             val n = if (many) 1 else (if (muscle.big) 2 else 1) + extra
             val candidates = data.exercises
                 .filter { it.id !in used && muscle in musclesOf(it) }

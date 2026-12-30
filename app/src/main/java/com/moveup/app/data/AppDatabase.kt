@@ -15,9 +15,12 @@ abstract class AppDatabase : RoomDatabase() {
     abstract fun trainingDao(): TrainingDao
 
     companion object {
-        /** Ajoute les exercices prédéfinis à la première ouverture. */
+        /**
+         * Ajoute les exercices prédéfinis manquants à chaque ouverture : la première fois,
+         * puis ceux ajoutés par une mise à jour de l'application (index unique sur preset_key).
+         */
         private val seed = object : RoomDatabase.Callback() {
-            override fun onCreate(db: SupportSQLiteDatabase) {
+            override fun onOpen(db: SupportSQLiteDatabase) {
                 val now = System.currentTimeMillis()
                 Presets.all.forEach { p ->
                     val values = ContentValues().apply {

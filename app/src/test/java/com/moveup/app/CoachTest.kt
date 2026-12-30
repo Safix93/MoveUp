@@ -25,7 +25,7 @@ import java.time.LocalDate
 
 class CoachTest {
     private val bench = Exercise(id = 1, name = "DC", presetKey = "bench_press", muscle = MuscleGroup.CHEST)
-    private val incline = Exercise(id = 2, name = "DI", presetKey = "incline_press", muscle = MuscleGroup.CHEST)
+    private val incline = Exercise(id = 2, name = "DH", presetKey = "dumbbell_press", muscle = MuscleGroup.CHEST)
     private val pulldown = Exercise(id = 3, name = "TV", presetKey = "lat_pulldown", muscle = MuscleGroup.BACK)
     private val curl = Exercise(id = 4, name = "Curl", presetKey = "dumbbell_curl", muscle = MuscleGroup.ARMS)
     private val pushdown = Exercise(id = 5, name = "Ext", presetKey = "triceps_pushdown", muscle = MuscleGroup.ARMS)
@@ -67,6 +67,10 @@ class CoachTest {
             assertTrue("${m.key} sans exercice", m.presets.isNotEmpty())
             m.presets.forEach { assertTrue("${m.key} : exercice inconnu $it", it in presetKeys) }
         }
+        // Chaque zone du bonhomme correspond à un muscle, et les clés sont uniques
+        com.moveup.app.domain.BodyRegion.entries.forEach { assertEquals(it, TargetMuscle.of(it).region) }
+        assertEquals(TargetMuscle.entries.size, TargetMuscle.entries.map { it.key }.toSet().size)
+        assertEquals(com.moveup.app.data.Presets.all.size, presetKeys.size)
     }
 
     @Test fun parsesSavedMuscles() {

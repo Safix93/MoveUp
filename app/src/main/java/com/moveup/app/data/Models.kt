@@ -28,7 +28,7 @@ enum class MuscleGroup(val key: String, val emoji: String, private val fr: Strin
 }
 
 /** Un exercice : prédéfini ([presetKey] non nul, nom traduit) ou créé par l'utilisateur. */
-@Entity(tableName = "exercises")
+@Entity(tableName = "exercises", indices = [Index(value = ["preset_key"], unique = true)])
 data class Exercise(
     @PrimaryKey(autoGenerate = true) val id: Long = 0,
     val name: String,
@@ -40,6 +40,9 @@ data class Exercise(
 
     /** Nom affiché, dans la langue de l'application pour les exercices prédéfinis. */
     val displayName: String get() = presetKey?.let { Presets.name(it) } ?: name
+
+    /** Matériel (machine Hammer Strength, Life Fitness, poulie…) ; null pour un exercice personnalisé. */
+    val equipment: Equipment? get() = presetKey?.let { Presets.get(it)?.equipment }
 }
 
 /** Une séance d'entraînement à une date donnée. */
