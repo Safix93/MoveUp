@@ -1,7 +1,7 @@
 # Rapport de compilation
 
-- Commit : 5d21230eabc5edd0b02c1e3ebfb90eb75b53f379
-- Date : 2026-12-30T08:59:03Z
+- Commit : d9422c03433447cc5739b063a636f61df1ce67c0
+- Date : 2026-12-30T09:24:45Z
 - Résultat : SUCCÈS
 
 ## Erreurs Kotlin / ressources
@@ -57,7 +57,7 @@ Starting a Gradle Daemon (subsequent builds will be faster)
 > Task :app:writeDebugAppMetadata
 > Task :app:writeDebugSigningConfigVersions
 > Task :app:preDebugUnitTestBuild UP-TO-DATE
-> Task :app:javaPreCompileDebugUnitTest
+
 ```
 
 ## Fin du journal
@@ -101,11 +101,11 @@ Starting a Gradle Daemon (subsequent builds will be faster)
 > Task :app:writeDebugAppMetadata
 > Task :app:writeDebugSigningConfigVersions
 > Task :app:preDebugUnitTestBuild UP-TO-DATE
-> Task :app:javaPreCompileDebugUnitTest
 
 > Task :app:stripDebugDebugSymbols
 Unable to strip the following libraries, packaging them as they are: libandroidx.graphics.path.so, libdatastore_shared_counter.so. Run with --info option to learn more.
 
+> Task :app:javaPreCompileDebugUnitTest
 > Task :app:mergeExtDexDebug
 > Task :app:kspDebugKotlin
 > Task :app:compileDebugKotlin
@@ -125,8 +125,8 @@ Unable to strip the following libraries, packaging them as they are: libandroidx
 > Task :app:compileDebugUnitTestJavaWithJavac NO-SOURCE
 > Task :app:processDebugUnitTestJavaRes
 > Task :app:testDebugUnitTest
-gradle/actions: Writing build results to /home/runner/work/_temp/.gradle-actions/build-results/__run-1798621074105.json
+gradle/actions: Writing build results to /home/runner/work/_temp/.gradle-actions/build-results/__run-1798622632285.json
 
-BUILD SUCCESSFUL in 1m 13s
+BUILD SUCCESSFUL in 55s
 45 actionable tasks: 45 executed
 ```
