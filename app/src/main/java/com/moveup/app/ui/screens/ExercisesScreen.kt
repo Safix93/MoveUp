@@ -105,7 +105,7 @@ fun ExercisesScreen(vm: MainViewModel, onBack: () -> Unit, onOpen: (Long) -> Uni
                                 Text(e.displayName, style = MaterialTheme.typography.bodyLarge)
                                 val n = counts[e.id] ?: 0
                                 Text(
-                                    (e.equipment?.let { "${it.label} · " } ?: tr("Personnalisé · ", "Custom · ")) +
+                                    (if (e.isCustom) tr("Personnalisé · ", "Custom · ") else "") +
                                         if (n == 0) tr("jamais fait", "never done") else tr("$n séries", "$n sets"),
                                     style = MaterialTheme.typography.bodyMedium,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant,

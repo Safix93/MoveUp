@@ -242,7 +242,7 @@ private fun MusclePicker(selected: Set<TargetMuscle>, preview: List<CoachDay>, d
     }
 }
 
-/** Détail du muscle touché : fréquence, machines On Air et autres exercices. */
+/** Détail du muscle touché : fréquence et exercices. */
 @Composable
 private fun MuscleDetail(m: TargetMuscle, selected: Boolean, planned: Int, actual: Double, data: TrainingData, onToggle: () -> Unit) {
     val exercises = remember(data.exercises, m) {
@@ -275,12 +275,9 @@ private fun MuscleDetail(m: TargetMuscle, selected: Boolean, planned: Int, actua
     )
     if (exercises.isNotEmpty()) {
         Spacer(Modifier.height(8.dp))
-        Text(tr("Machines et exercices", "Machines and exercises"), style = MaterialTheme.typography.labelLarge)
+        Text(tr("Exercices", "Exercises"), style = MaterialTheme.typography.labelLarge)
         exercises.forEach { e ->
-            Row(Modifier.fillMaxWidth().padding(vertical = 3.dp)) {
-                Text("• ${e.displayName}", Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium)
-                e.equipment?.let { Text(it.label, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant) }
-            }
+            Text("• ${e.displayName}", Modifier.padding(vertical = 3.dp), style = MaterialTheme.typography.bodyMedium)
         }
     }
     Spacer(Modifier.height(8.dp))
@@ -356,7 +353,7 @@ private fun NextSessionCard(day: CoachDay, data: TrainingData, doneThisWeek: Int
                             Column(Modifier.weight(1f)) {
                                 Text(p.exercise.displayName, color = Color.White, style = MaterialTheme.typography.bodyLarge)
                                 Text(
-                                    p.muscle.label + (p.exercise.equipment?.let { " · ${it.label}" } ?: ""),
+                                    Coach.stepLabel(i, exercises.size) + " · " + p.muscle.label,
                                     color = Color.White.copy(alpha = 0.75f),
                                     style = MaterialTheme.typography.labelMedium,
                                 )
