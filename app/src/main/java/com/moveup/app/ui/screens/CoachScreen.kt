@@ -360,7 +360,10 @@ private fun NextSessionCard(day: CoachDay, data: TrainingData, doneThisWeek: Int
                                     style = MaterialTheme.typography.labelMedium,
                                 )
                             }
-                            Text(p.targetText, color = Color.White, style = MaterialTheme.typography.labelLarge)
+                            Column(horizontalAlignment = Alignment.End) {
+                                Text(p.targetText, color = Color.White, style = MaterialTheme.typography.labelLarge)
+                                p.tipShort?.let { Text(it, color = Color.White.copy(alpha = 0.8f), style = MaterialTheme.typography.labelMedium) }
+                            }
                         }
                     }
                     if (exercises.isEmpty()) {

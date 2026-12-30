@@ -119,7 +119,9 @@ fun CoachSessionScreen(
         val logged = allSets.filter { it.exerciseId == p.exercise.id }
         val doneExercises = exercises.count { e -> allSets.count { it.exerciseId == e.exercise.id } >= e.sets }
 
-        fun nextWeight(): Double? = logged.lastOrNull()?.weightKg ?: p.weightKg
+        // Pré-remplissage de la saisie : ce que TU as fait (série précédente ou dernière séance), pas le conseil du coach
+        fun myWeight(): Double = logged.lastOrNull()?.weightKg ?: p.last?.bestWeight ?: 0.0
+        fun myReps(): Int = logged.lastOrNull()?.reps ?: p.reps
         fun log(reps: Int, kg: Double) {
             vm.addSets(workout.id, p.exercise.id, 1, reps, kg)
             if (logged.size + 1 < p.sets) restEnd = System.currentTimeMillis() + p.restSec * 1000L
@@ -171,8 +173,16 @@ fun CoachSessionScreen(
                         Text(p.targetText, style = MaterialTheme.typography.headlineMedium)
                     }
                 }
-                Spacer(Modifier.height(8.dp))
-                Text(p.adviceText, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Spacer(Modifier.height(10.dp))
+                // Conseil du coach : c'est toi qui choisis la charge que tu notes
+                Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.primaryContainer), shape = MaterialTheme.shapes.medium) {
+                    Column(Modifier.fillMaxWidth().padding(12.dp)) {
+                        Text("💡 " + p.tipText, style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onPrimaryContainer)
+                        p.reasonText?.let {
+                            Text(it, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.8f))
+                        }
+                    }
+                }
             }
 
             // Minuteur de repos
@@ -186,14 +196,13 @@ fun CoachSessionScreen(
                     val done = logged.getOrNull(n)
                     when {
                         done != null -> DoneSetRow(n, done) { dialog = SetDialogRequest(done) }
-                        n == logged.size -> ActiveSetRow(n, p, nextWeight(),
-                            onValidate = {
-                                val kg = nextWeight()
-                                if (kg == null) dialog = SetDialogRequest(null) else log(p.reps, kg)
-                            },
-                            onEdit = { dialog = SetDialogRequest(null) },
+                        n == logged.size -> ActiveSetRow(
+                            n, p,
+                            previous = logged.lastOrNull(),
+                            onRepeat = { logged.lastOrNull()?.let { log(it.reps, it.weightKg) } },
+                            onEnter = { dialog = SetDialogRequest(null) },
                         )
-                        else -> PendingSetRow(n, p, nextWeight())
+                        else -> PendingSetRow(n, p)
                     }
                 }
                 if (logged.size >= p.sets) {
@@ -248,10 +257,11 @@ fun CoachSessionScreen(
             val editing = req.set
             SetsDialog(
                 title = p.exercise.displayName,
-                subtitle = if (editing != null) tr("Modifier la série", "Edit set") else tr("Ce que tu as vraiment fait", "What you actually did"),
+                subtitle = if (editing != null) tr("Modifier la série", "Edit set")
+                else tr("Note ce que tu as fait. ", "Enter what you did. ") + (p.tipShort?.let { tr("Conseil : $it", "Tip: $it") } ?: ""),
                 initialCount = 1,
-                initialReps = editing?.reps ?: p.reps,
-                initialWeight = editing?.weightKg ?: nextWeight() ?: 0.0,
+                initialReps = editing?.reps ?: myReps(),
+                initialWeight = editing?.weightKg ?: myWeight(),
                 showCount = false,
                 onDismiss = { dialog = null },
                 onConfirm = { _, reps, kg ->
@@ -284,43 +294,36 @@ private fun DoneSetRow(n: Int, set: WorkoutSet, onClick: () -> Unit) {
 }
 
 @Composable
-private fun ActiveSetRow(n: Int, p: PlannedExercise, weight: Double?, onValidate: () -> Unit, onEdit: () -> Unit) {
+private fun ActiveSetRow(n: Int, p: PlannedExercise, previous: WorkoutSet?, onRepeat: () -> Unit, onEnter: () -> Unit) {
     Column(Modifier.fillMaxWidth().padding(vertical = 10.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text(tr("Série ${n + 1}", "Set ${n + 1}"), Modifier.weight(1f), fontWeight = FontWeight.SemiBold)
-            Text(
-                "${p.reps} × " + when {
-                    weight == null -> tr("charge à choisir", "pick a weight")
-                    weight > 0 -> formatWeight(weight)
-                    else -> tr("poids du corps", "bodyweight")
-                },
-                style = MaterialTheme.typography.titleMedium,
-            )
+            Text(tr("${p.reps} répétitions visées", "${p.reps} reps target"), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
         Spacer(Modifier.height(8.dp))
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            OutlinedButton(onClick = onEdit, modifier = Modifier.weight(1f)) { Text(tr("J'ai fait autre chose", "I did something else"), maxLines = 1) }
-            Button(onClick = onValidate, modifier = Modifier.weight(1f)) {
+            if (previous != null) {
+                OutlinedButton(onClick = onRepeat, modifier = Modifier.weight(1f)) {
+                    Text(
+                        tr("Pareil : ", "Same: ") + "${previous.reps} × " + if (previous.weightKg > 0) formatWeight(previous.weightKg) else tr("PDC", "BW"),
+                        maxLines = 1,
+                    )
+                }
+            }
+            Button(onClick = onEnter, modifier = Modifier.weight(1f)) {
                 Icon(Icons.Filled.Check, null)
                 Spacer(Modifier.width(6.dp))
-                Text(tr("Série faite", "Set done"))
+                Text(tr("Noter ma série", "Log my set"), maxLines = 1)
             }
         }
     }
 }
 
 @Composable
-private fun PendingSetRow(n: Int, p: PlannedExercise, weight: Double?) {
+private fun PendingSetRow(n: Int, p: PlannedExercise) {
     Row(Modifier.fillMaxWidth().padding(vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
         Text(tr("Série ${n + 1}", "Set ${n + 1}"), Modifier.weight(1f), color = MaterialTheme.colorScheme.onSurfaceVariant)
-        Text(
-            "${p.reps} × " + when {
-                weight == null -> "…"
-                weight > 0 -> formatWeight(weight)
-                else -> tr("poids du corps", "bodyweight")
-            },
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
+        Text(tr("${p.reps} répétitions", "${p.reps} reps"), color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
 }
 

@@ -164,34 +164,36 @@ data class PlannedExercise(
 ) {
     val restSec: Int get() = muscle.restSec
 
-    /** "3 × 10 · 52,5 kg" */
-    val targetText: String get() =
-        "$sets × $reps" + when {
-            weightKg == null -> ""
-            weightKg > 0 -> " · ${formatWeight(weightKg)}"
-            else -> tr(" · poids du corps", " · bodyweight")
-        }
+    /** Objectif de répétitions : "3 × 10". La charge, c'est l'utilisateur qui la choisit. */
+    val targetText: String get() = "$sets × $reps"
 
-    /** Explication de la charge conseillée. */
-    val adviceText: String get() {
-        val l = last
-        return when {
-            advice == Advice.FIRST || l == null -> tr(
-                "Première fois : choisis une charge que tu peux soulever $reps fois proprement.",
-                "First time: pick a weight you can lift $reps times with good form.",
+    /** Conseil de charge : « Pour cet exercice, essaie 52,5 kg. » (juste un conseil). */
+    val tipText: String get() = when {
+        weightKg == null -> tr(
+            "Première fois : prends une charge que tu peux soulever $reps fois proprement.",
+            "First time: pick a weight you can lift $reps times with good form.",
+        )
+        weightKg <= 0 -> tr("Au poids du corps : essaie $reps répétitions par série.", "Bodyweight: try $reps reps per set.")
+        else -> tr("Pour cet exercice, essaie ${formatWeight(weightKg)}.", "For this exercise, try ${formatWeight(weightKg)}.")
+    }
+
+    /** Version courte pour les listes : « essaie 52,5 kg ». */
+    val tipShort: String? get() = weightKg?.takeIf { it > 0 }?.let { tr("essaie ${formatWeight(it)}", "try ${formatWeight(it)}") }
+
+    /** Pourquoi ce conseil (d'après la dernière fois), ou null la première fois. */
+    val reasonText: String? get() {
+        val l = last ?: return null
+        return when (advice) {
+            Advice.INCREASE -> tr(
+                "Le ${l.date.formatShort()} : ${l.summary}, tout réussi. Tu peux monter un peu 💪",
+                "On ${l.date.formatShort()}: ${l.summary}, all done. You can go up a little 💪",
             )
-            advice == Advice.INCREASE -> tr(
-                "Le ${l.date.formatShort()} : ${l.summary}, tout réussi → on monte à ${formatWeight(weightKg ?: 0.0)} 💪",
-                "On ${l.date.formatShort()}: ${l.summary}, all done → let's go up to ${formatWeight(weightKg ?: 0.0)} 💪",
+            Advice.KEEP -> tr(
+                "Le ${l.date.formatShort()} : ${l.summary}. Même charge, vise $reps répétitions.",
+                "On ${l.date.formatShort()}: ${l.summary}. Same weight, aim for $reps reps.",
             )
-            advice == Advice.BODYWEIGHT -> tr(
-                "Le ${l.date.formatShort()} : ${l.summary}. Vise $reps répétitions par série.",
-                "On ${l.date.formatShort()}: ${l.summary}. Aim for $reps reps per set.",
-            )
-            else -> tr(
-                "Le ${l.date.formatShort()} : ${l.summary}. On garde ${formatWeight(weightKg ?: 0.0)} et on vise $reps répétitions.",
-                "On ${l.date.formatShort()}: ${l.summary}. Keep ${formatWeight(weightKg ?: 0.0)} and aim for $reps reps.",
-            )
+            Advice.BODYWEIGHT -> tr("Le ${l.date.formatShort()} : ${l.summary}.", "On ${l.date.formatShort()}: ${l.summary}.")
+            Advice.FIRST -> null
         }
     }
 }
