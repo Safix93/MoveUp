@@ -112,15 +112,28 @@ fun CoachScreen(vm: MainViewModel, columns: Int, onStartSession: (dayIndex: Int)
 
         if (setup) {
             val preview = Coach.plan(selected, days)
-            items(TargetMuscle.entries, key = { it.key }) { m ->
-                MuscleCard(
-                    muscle = m,
-                    selected = m in selected,
-                    planned = Coach.timesPerWeek(preview, m),
-                    actual = Coach.actualPerWeek(data, m),
-                ) {
-                    val next = if (m in selected) selected - m else selected + m
-                    selectedKeys = TargetMuscle.serialize(next)
+            TargetMuscle.entries.groupBy { it.group }.forEach { (group, muscles) ->
+                item(span = { full }, key = "g$group") {
+                    val allIn = muscles.all { it in selected }
+                    Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(top = 8.dp)) {
+                        Text(TargetMuscle.groupLabel(group), style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))
+                        FilterChip(
+                            selected = allIn,
+                            onClick = { selectedKeys = TargetMuscle.serialize(if (allIn) selected - muscles.toSet() else selected + muscles) },
+                            label = { Text(tr("Tout", "All")) },
+                        )
+                    }
+                }
+                items(muscles, key = { it.key }) { m ->
+                    MuscleCard(
+                        muscle = m,
+                        selected = m in selected,
+                        planned = Coach.timesPerWeek(preview, m),
+                        actual = Coach.actualPerWeek(data, m),
+                    ) {
+                        val next = if (m in selected) selected - m else selected + m
+                        selectedKeys = TargetMuscle.serialize(next)
+                    }
                 }
             }
             item(span = { full }) {
@@ -183,7 +196,7 @@ private fun MuscleCard(muscle: TargetMuscle, selected: Boolean, planned: Int, ac
             Column(Modifier.fillMaxWidth().padding(12.dp), horizontalAlignment = Alignment.CenterHorizontally) {
                 BodyFigure(
                     front = muscle.front,
-                    highlight = muscle.regions.toSet(),
+                    highlight = setOf(muscle.region),
                     base = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.35f),
                     accent = if (selected) MuscleRed else MuscleRed.copy(alpha = 0.55f),
                     modifier = Modifier.height(120.dp).fillMaxWidth(),
@@ -212,7 +225,7 @@ private fun MuscleCard(muscle: TargetMuscle, selected: Boolean, planned: Int, ac
 /** Une séance du programme, avec les deux silhouettes (face et dos). */
 @Composable
 private fun DayCard(day: CoachDay, badge: String?, onStart: (() -> Unit)? = null) {
-    val regions = day.muscles.flatMap { it.regions }.toSet()
+    val regions = day.muscles.map { it.region }.toSet()
     PanelCard {
         Row(verticalAlignment = Alignment.CenterVertically) {
             BodyFigure(true, regions, MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.35f), Modifier.size(width = 36.dp, height = 72.dp))

@@ -171,7 +171,7 @@ fun HomeScreen(
             PanelCard(onClick = { if (coachNext != null) onStartCoach(coachNext.index) else onCoach() }) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     if (coachNext != null) {
-                        val regions = coachNext.muscles.flatMap { it.regions }.toSet()
+                        val regions = coachNext.muscles.map { it.region }.toSet()
                         BodyFigure(true, regions, MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.35f), Modifier.size(width = 30.dp, height = 60.dp))
                         BodyFigure(false, regions, MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.35f), Modifier.size(width = 30.dp, height = 60.dp))
                     } else {
