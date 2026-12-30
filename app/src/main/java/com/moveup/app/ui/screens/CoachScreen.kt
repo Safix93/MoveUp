@@ -121,7 +121,9 @@ fun CoachScreen(vm: MainViewModel, columns: Int, onStartSession: (dayIndex: Int)
             val preview = Coach.plan(selected, days)
             item(span = { full }) {
                 MusclePicker(selected, preview, data) { m ->
-                    selectedKeys = TargetMuscle.serialize(if (m in selected) selected - m else selected + m)
+                    // Part de la sélection actuelle (et non d'une copie) : chaque muscle touché s'ajoute aux autres
+                    val current = TargetMuscle.parse(selectedKeys)
+                    selectedKeys = TargetMuscle.serialize(if (m in current) current - m else current + m)
                 }
             }
             item(span = { full }) {

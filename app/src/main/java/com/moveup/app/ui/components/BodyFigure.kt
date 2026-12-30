@@ -7,7 +7,9 @@ import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.CornerRadius
@@ -71,6 +73,8 @@ fun Body3D(
     accent: Color = MuscleRed,
 ) {
     val scope = rememberCoroutineScope()
+    // Toujours appeler la dernière version de onTap (sinon le geste garde la sélection de départ)
+    val currentOnTap by rememberUpdatedState(onTap)
     Canvas(
         modifier
             .pointerInput(Unit) {
@@ -91,7 +95,7 @@ fun Body3D(
                     val x = (pos.x - dx) / k
                     val y = (pos.y - dy) / k
                     val shapes = if (rotation.showsBack) BACK_SHAPES else FRONT_SHAPES
-                    shapes.asReversed().firstOrNull { it.region != null && it.contains(x, y) }?.region?.let(onTap)
+                    shapes.asReversed().firstOrNull { it.region != null && it.contains(x, y) }?.region?.let { currentOnTap(it) }
                 }
             }
             .graphicsLayer {
