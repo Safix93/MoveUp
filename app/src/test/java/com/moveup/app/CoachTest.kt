@@ -41,24 +41,32 @@ class CoachTest {
         return TrainingData(all, workouts, rows)
     }
 
-    @Test fun splitsPushPullOverThreeDays() {
+    @Test fun threeDaysAreFullBodySoEveryMuscleIsTrainedThreeTimes() {
         val plan = Coach.plan(setOf(CHEST, FRONT_DELTS, TRICEPS, LATS, BICEPS, ABS), 3)
         assertEquals(3, plan.size)
-        assertEquals(listOf(CHEST, FRONT_DELTS, TRICEPS), plan[0].muscles)
-        assertEquals(listOf(LATS, BICEPS, ABS), plan[1].muscles) // abdos sur la séance la plus légère
-        assertEquals(listOf(CHEST, FRONT_DELTS, TRICEPS), plan[2].muscles)
-        assertEquals(2, Coach.timesPerWeek(plan, CHEST))
-        assertEquals(1, Coach.timesPerWeek(plan, LATS))
+        plan.forEach { assertEquals(listOf(CHEST, LATS, FRONT_DELTS, TRICEPS, BICEPS), it.muscles - ABS) }
+        assertEquals(3, Coach.timesPerWeek(plan, CHEST))
+        assertEquals(2, Coach.timesPerWeek(plan, ABS)) // sans jambes : abdos sur 2 séances
+    }
+
+    @Test fun fourDaysAreUpperLowerTwice() {
+        val plan = Coach.plan(setOf(CHEST, LATS, QUADS, TargetMuscle.HAMSTRINGS, ABS), 4)
+        assertEquals(listOf(listOf(CHEST, LATS), listOf(QUADS, TargetMuscle.HAMSTRINGS, ABS), listOf(CHEST, LATS), listOf(QUADS, TargetMuscle.HAMSTRINGS, ABS)), plan.map { it.muscles })
+        TargetMuscle.entries.filter { it in setOf(CHEST, LATS, QUADS) }.forEach { assertEquals(2, Coach.timesPerWeek(plan, it)) }
+    }
+
+    @Test fun everyMuscleIsTrainedAtLeastTwiceFromTwoDays() {
+        val muscles = TargetMuscle.entries.toSet()
+        for (n in 2..6) {
+            val plan = Coach.plan(muscles, n)
+            assertEquals(n, plan.size)
+            muscles.forEach { assertTrue("$n jours : ${it.key} moins de 2×", Coach.timesPerWeek(plan, it) >= 2) }
+        }
     }
 
     @Test fun oneDayIsFullBody() {
         val plan = Coach.plan(setOf(CHEST, LATS, QUADS), 1)
         assertEquals(listOf(listOf(CHEST, LATS, QUADS)), plan.map { it.muscles })
-    }
-
-    @Test fun moreBlocksThanDaysAreMerged() {
-        val plan = Coach.plan(setOf(CHEST, LATS, QUADS), 2)
-        assertEquals(listOf(listOf(CHEST, QUADS), listOf(LATS)), plan.map { it.muscles })
     }
 
     @Test fun everyMuscleHasExercisesAndARegion() {
@@ -97,24 +105,63 @@ class CoachTest {
             val rows = (1..3).map { SetRow(WorkoutSet(id = it.toLong(), workoutId = 1, exerciseId = fly.id, position = it, reps = 12, weightKg = 30.0), w.date) }
             TrainingData(base.exercises, listOf(w), rows)
         }
-        val day = Coach.plan(setOf(CHEST, TRICEPS, LATS), 1)[0]
-        val chest = Coach.session(day, withFly).filter { it.muscle == CHEST }.map { it.exercise.presetKey }
-        assertEquals(listOf("bench_press", "pec_deck"), chest)
+        val plan = Coach.plan(setOf(CHEST, TRICEPS, LATS), 1)
+        val chest = Coach.session(plan[0], plan, withFly).filter { it.muscle == CHEST }.map { it.exercise.presetKey }
+        assertEquals("bench_press", chest.first())
+        assertEquals("pec_deck", chest.last())
     }
 
+    private val catalog = com.moveup.app.data.Presets.all.mapIndexed { i, p -> Exercise(id = i + 1L, name = p.fr, presetKey = p.key, muscle = p.muscle) }
+
     @Test fun allCompoundsBeforeIsolations() {
-        val ex = com.moveup.app.data.Presets.all.mapIndexed { i, p -> Exercise(id = i + 1L, name = p.fr, presetKey = p.key, muscle = p.muscle) }
-        val data = TrainingData(ex, emptyList(), emptyList())
-        val day = Coach.plan(setOf(CHEST, TargetMuscle.CHEST_UPPER, FRONT_DELTS, TargetMuscle.SIDE_DELTS, TRICEPS), 1)[0]
-        assertEquals(
-            listOf("bench_press", "incline_press", "overhead_press", "pec_deck", "lateral_raise", "triceps_pushdown"),
-            Coach.session(day, data).map { it.exercise.presetKey },
+        val data = TrainingData(catalog, emptyList(), emptyList())
+        val plan = Coach.plan(setOf(CHEST, TargetMuscle.CHEST_UPPER, FRONT_DELTS, TargetMuscle.SIDE_DELTS, TRICEPS, QUADS, TargetMuscle.HAMSTRINGS, TargetMuscle.CALVES), 2)
+        plan.forEach { day ->
+            val keys = Coach.session(day, plan, data).map { it.exercise.presetKey }
+            val firstIso = keys.indexOfFirst { !com.moveup.app.data.Presets.isCompound(it) }
+            assertTrue(keys.toString(), firstIso < 0 || keys.drop(firstIso).none { com.moveup.app.data.Presets.isCompound(it) })
+            assertEquals("bench_press", keys.first())
+            assertEquals(keys.size, keys.toSet().size) // jamais deux fois le même exercice
+        }
+    }
+
+    @Test fun sessionFitsTheChosenDurationAndUsesHypertrophyRanges() {
+        val data = TrainingData(catalog, emptyList(), emptyList())
+        val muscles = TargetMuscle.entries.toSet()
+        for (days in 2..6) for (minutes in Coach.DURATIONS) {
+            val plan = Coach.plan(muscles, days)
+            plan.forEach { day ->
+                val s = Coach.session(day, plan, data, null, minutes)
+                assertTrue("$days j / $minutes min : ${Coach.estimateMinutes(s)} min", Coach.estimateMinutes(s) <= minutes + 2)
+                s.forEach { p ->
+                    assertTrue(p.sets in 2..5)
+                    assertTrue(p.repMin >= 6 && p.repMax <= 20 && p.repMin < p.repMax)
+                    assertTrue(p.restSec in 60..180)
+                }
+            }
+        }
+    }
+
+    @Test fun moreTimeMeansMoreSets() {
+        val data = TrainingData(catalog, emptyList(), emptyList())
+        val plan = Coach.plan(TargetMuscle.entries.toSet(), 4)
+        val short = Coach.session(plan[0], plan, data, null, 60).sumOf { it.sets }
+        val long = Coach.session(plan[0], plan, data, null, 105).sumOf { it.sets }
+        assertTrue("$short vs $long", long > short)
+        // Avec 1 h 30 en haut / bas sur 4 jours : entre 20 et 30 séries par séance
+        val normal = Coach.session(plan[0], plan, data, null, 90).sumOf { it.sets }
+        assertTrue("$normal", normal in 20..30)
+    }
+
+    @Test fun countsWeeklySets() {
+        val d = data(
+            Triple(today.minusDays(1), bench, 10 to 50.0),
+            Triple(today.minusDays(1), bench, 10 to 50.0),
+            Triple(today.minusDays(1), incline, 10 to 20.0),
+            Triple(today.minusDays(10), bench, 10 to 50.0),
         )
-        val legs = Coach.plan(setOf(QUADS, TargetMuscle.GLUTES, TargetMuscle.HAMSTRINGS, TargetMuscle.CALVES), 1)[0]
-        assertEquals(
-            listOf("squat", "hip_thrust", "leg_extension", "leg_curl", "calf_raise"),
-            Coach.session(legs, data).map { it.exercise.presetKey },
-        )
+        assertEquals(3, Coach.weeklySetsDone(d, CHEST, today))
+        assertEquals(0, Coach.weeklySetsDone(d, LATS, today))
     }
 
     @Test fun parsesSavedMuscles() {
@@ -131,6 +178,18 @@ class CoachTest {
         val p = Coach.suggest(CHEST, bench, Training.history(bench.id, d.rows).last())
         assertEquals(Advice.INCREASE, p.advice)
         assertEquals(52.5, p.weightKg!!, 0.0)
+    }
+
+    @Test fun addsARepBeforeAddingWeight() {
+        val curlEx = curl
+        val d = data(
+            Triple(today.minusDays(7), curlEx, 12 to 12.0),
+            Triple(today.minusDays(7), curlEx, 11 to 12.0),
+        )
+        val p = Coach.suggest(BICEPS, curlEx, Training.history(curlEx.id, d.rows).last())
+        assertEquals(Advice.KEEP, p.advice)
+        assertEquals(12.0, p.weightKg!!, 0.0)
+        assertEquals(12, p.reps) // une répétition de plus que la plus faible série
     }
 
     @Test fun keepsWeightWhenRepsMissed() {
@@ -150,7 +209,7 @@ class CoachTest {
     }
 
     @Test fun sessionPicksExercisesAndNextDayIsTheMostRested() {
-        val plan = Coach.plan(setOf(CHEST, TRICEPS, LATS, BICEPS), 2)
+        val plan = Coach.plan(setOf(CHEST, TRICEPS, LATS, BICEPS), 6)
         // Poussée faite hier, tirage il y a une semaine → la prochaine séance est le tirage
         val d = data(
             Triple(today.minusDays(1), bench, 10 to 50.0),
@@ -159,10 +218,11 @@ class CoachTest {
         val next = Coach.nextDay(plan, d)!!
         assertEquals(listOf(LATS, BICEPS), next.muscles)
 
-        val push = Coach.session(plan[0], d)
-        // 2 exercices pectoraux (le plus pratiqué en premier), 1 triceps
-        assertEquals(listOf(bench.id, incline.id, pushdown.id), push.map { it.exercise.id })
+        val push = Coach.session(plan[0], plan, d)
+        // Polyarticulaires d'abord (développé couché, le plus pratiqué), isolations ensuite
+        assertEquals(bench.id, push[0].exercise.id)
         assertEquals(52.5, push[0].weightKg!!, 0.0)
+        assertTrue(push.toString(), push.map { it.exercise.id }.containsAll(listOf(incline.id, pushdown.id)))
         assertTrue(Coach.intro(0, push.size, push[0]).isNotBlank())
     }
 }

@@ -74,8 +74,8 @@ class MainViewModel(app: MoveUpApp) : ViewModel() {
     fun setLanguage(language: AppLanguage) = viewModelScope.launch { settingsRepo.setLanguage(language) }
 
     // ---------- Coach ----------
-    fun setCoach(muscles: Set<TargetMuscle>, days: Int) =
-        viewModelScope.launch { settingsRepo.setCoach(TargetMuscle.serialize(muscles), days.coerceIn(1, 6)) }
+    fun setCoach(muscles: Set<TargetMuscle>, days: Int, minutes: Int) =
+        viewModelScope.launch { settingsRepo.setCoach(TargetMuscle.serialize(muscles), days.coerceIn(1, 6), minutes.coerceIn(30, 150)) }
 
     companion object {
         val Factory: ViewModelProvider.Factory = viewModelFactory {

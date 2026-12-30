@@ -118,14 +118,14 @@ fun CoachSessionScreen(
         if (data == null || workout == null || day == null) return@Column
 
         // Programme figé au début de la séance (les séries du jour ne changent pas les conseils)
-        val proposed: List<PlannedExercise> = remember(day, workout.id) { Coach.session(day, data, workout) }
+        val proposed: List<PlannedExercise> = remember(day, workout.id) { Coach.session(day, plan, data, workout, settings?.coachMinutes ?: 90) }
         if (proposed.isEmpty()) return@Column
         // Remplace les exercices changés par l'utilisateur (le conseil de charge suit le nouvel exercice)
         val swapMap = parseSwaps(swaps)
         val exercises = proposed.mapIndexed { n, planned ->
             swapMap[n]?.let { id -> data.exercisesById[id] }?.let { e ->
                 val history = Training.history(e.id, data.rows.filter { it.set.workoutId != workout.id })
-                Coach.suggest(planned.muscle, e, history.lastOrNull())
+                Coach.suggest(planned.muscle, e, history.lastOrNull(), planned.sets)
             } ?: planned
         }
         fun swapTo(exerciseId: Long) {
@@ -203,6 +203,12 @@ fun CoachSessionScreen(
                         p.reasonText?.let {
                             Text(it, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.8f))
                         }
+                        Spacer(Modifier.height(6.dp))
+                        Text(
+                            "🎯 " + Coach.effortTip + " · " + tr("repos ${restLabel(p.restSec)}", "rest ${restLabel(p.restSec)}"),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.8f),
+                        )
                     }
                 }
             }
@@ -430,3 +436,7 @@ private fun RestTimer(endMillis: Long, onSkip: () -> Unit) {
         }
     }
 }
+
+/** « 1 min 30 », « 3 min ». */
+private fun restLabel(sec: Int): String =
+    if (sec % 60 == 0) "${sec / 60} min" else "${sec / 60} min ${(sec % 60).toString().padStart(2, '0')}"
