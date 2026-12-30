@@ -159,7 +159,7 @@ fun CoachSessionScreen(
             PanelCard {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     BodyFigure(
-                        p.muscle.front, p.muscle.regions.toSet(),
+                        p.muscle.front, setOf(p.muscle.region),
                         MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.35f),
                         Modifier.size(width = 48.dp, height = 96.dp),
                     )

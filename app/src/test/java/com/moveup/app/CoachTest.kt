@@ -9,11 +9,11 @@ import com.moveup.app.domain.Advice
 import com.moveup.app.domain.Coach
 import com.moveup.app.domain.TargetMuscle
 import com.moveup.app.domain.TargetMuscle.ABS
-import com.moveup.app.domain.TargetMuscle.BACK
+import com.moveup.app.domain.TargetMuscle.LATS
 import com.moveup.app.domain.TargetMuscle.BICEPS
 import com.moveup.app.domain.TargetMuscle.CHEST
 import com.moveup.app.domain.TargetMuscle.QUADS
-import com.moveup.app.domain.TargetMuscle.SHOULDERS
+import com.moveup.app.domain.TargetMuscle.FRONT_DELTS
 import com.moveup.app.domain.TargetMuscle.TRICEPS
 import com.moveup.app.domain.Training
 import com.moveup.app.domain.TrainingData
@@ -42,23 +42,31 @@ class CoachTest {
     }
 
     @Test fun splitsPushPullOverThreeDays() {
-        val plan = Coach.plan(setOf(CHEST, SHOULDERS, TRICEPS, BACK, BICEPS, ABS), 3)
+        val plan = Coach.plan(setOf(CHEST, FRONT_DELTS, TRICEPS, LATS, BICEPS, ABS), 3)
         assertEquals(3, plan.size)
-        assertEquals(listOf(CHEST, SHOULDERS, TRICEPS), plan[0].muscles)
-        assertEquals(listOf(BACK, BICEPS, ABS), plan[1].muscles) // abdos sur la séance la plus légère
-        assertEquals(listOf(CHEST, SHOULDERS, TRICEPS), plan[2].muscles)
+        assertEquals(listOf(CHEST, FRONT_DELTS, TRICEPS), plan[0].muscles)
+        assertEquals(listOf(LATS, BICEPS, ABS), plan[1].muscles) // abdos sur la séance la plus légère
+        assertEquals(listOf(CHEST, FRONT_DELTS, TRICEPS), plan[2].muscles)
         assertEquals(2, Coach.timesPerWeek(plan, CHEST))
-        assertEquals(1, Coach.timesPerWeek(plan, BACK))
+        assertEquals(1, Coach.timesPerWeek(plan, LATS))
     }
 
     @Test fun oneDayIsFullBody() {
-        val plan = Coach.plan(setOf(CHEST, BACK, QUADS), 1)
-        assertEquals(listOf(listOf(CHEST, BACK, QUADS)), plan.map { it.muscles })
+        val plan = Coach.plan(setOf(CHEST, LATS, QUADS), 1)
+        assertEquals(listOf(listOf(CHEST, LATS, QUADS)), plan.map { it.muscles })
     }
 
     @Test fun moreBlocksThanDaysAreMerged() {
-        val plan = Coach.plan(setOf(CHEST, BACK, QUADS), 2)
-        assertEquals(listOf(listOf(CHEST, QUADS), listOf(BACK)), plan.map { it.muscles })
+        val plan = Coach.plan(setOf(CHEST, LATS, QUADS), 2)
+        assertEquals(listOf(listOf(CHEST, QUADS), listOf(LATS)), plan.map { it.muscles })
+    }
+
+    @Test fun everyMuscleHasExercisesAndARegion() {
+        val presetKeys = com.moveup.app.data.Presets.all.map { it.key }.toSet()
+        TargetMuscle.entries.forEach { m ->
+            assertTrue("${m.key} sans exercice", m.presets.isNotEmpty())
+            m.presets.forEach { assertTrue("${m.key} : exercice inconnu $it", it in presetKeys) }
+        }
     }
 
     @Test fun parsesSavedMuscles() {
@@ -94,14 +102,14 @@ class CoachTest {
     }
 
     @Test fun sessionPicksExercisesAndNextDayIsTheMostRested() {
-        val plan = Coach.plan(setOf(CHEST, TRICEPS, BACK, BICEPS), 2)
+        val plan = Coach.plan(setOf(CHEST, TRICEPS, LATS, BICEPS), 2)
         // Poussée faite hier, tirage il y a une semaine → la prochaine séance est le tirage
         val d = data(
             Triple(today.minusDays(1), bench, 10 to 50.0),
             Triple(today.minusDays(7), pulldown, 10 to 40.0),
         )
         val next = Coach.nextDay(plan, d)!!
-        assertEquals(listOf(BACK, BICEPS), next.muscles)
+        assertEquals(listOf(LATS, BICEPS), next.muscles)
 
         val push = Coach.session(plan[0], d)
         // 2 exercices pectoraux (le plus pratiqué en premier), 1 triceps
