@@ -1,0 +1,62 @@
+# MoveUp : compilation et publication automatiques.
+# Toute la logique est dans le dossier scripts/ (modifiable sans toucher à ce fichier).
+#
+# - Envoi sur main : compilation de contrôle + tests, rapport sur la branche « ci-logs ».
+# - Release publiée (tag v1.0.0, v1.0.1…) : APK signé ajouté à la Release.
+#   Lien permanent : https://github.com/Safix93/MoveUp/releases/latest/download/moveup.apk
+# Secrets requis : KEYSTORE_BASE64, KEYSTORE_PASSWORD, KEY_ALIAS, KEY_PASSWORD
+
+name: Construire l'APK
+
+on:
+  push:
+    branches: [main]
+  release:
+    types: [published]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: build-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  controle:
+    if: github.event_name != 'release'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: "17" }
+      - uses: gradle/actions/setup-gradle@v4
+        with: { gradle-version: "8.13" }
+      - run: bash scripts/ci-check.sh
+      - uses: actions/upload-artifact@v4
+        with:
+          name: MoveUp-test-apk
+          path: app/build/outputs/apk/debug/app-debug.apk
+
+  release:
+    if: github.event_name == 'release'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: "17" }
+      - uses: gradle/actions/setup-gradle@v4
+        with: { gradle-version: "8.13" }
+      - run: bash scripts/ci-release.sh
+        env:
+          TAG: ${{ github.event.release.tag_name }}
+          RUN_NUMBER: ${{ github.run_number }}
+          KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
+          KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
+      - uses: softprops/action-gh-release@v2
+        with:
+          files: |
+            moveup.apk
+            moveup.apk.sha256
