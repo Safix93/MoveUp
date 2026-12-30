@@ -69,7 +69,6 @@ fun ExercisePickerDialog(
 ) {
     var query by remember { mutableStateOf("") }
     var muscle by remember { mutableStateOf<MuscleGroup?>(null) }
-    var machinesOnly by remember { mutableStateOf(false) }
     var creating by remember { mutableStateOf<String?>(null) }
 
     Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
@@ -92,11 +91,6 @@ fun ExercisePickerDialog(
                     Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
-                    FilterChip(
-                        selected = machinesOnly,
-                        onClick = { machinesOnly = !machinesOnly },
-                        label = { Text(tr("🏋️ Machines de la salle", "🏋️ Gym machines")) },
-                    )
                     FilterChip(selected = muscle == null, onClick = { muscle = null }, label = { Text(tr("Tous", "All")) })
                     MuscleGroup.entries.forEach { m ->
                         FilterChip(selected = muscle == m, onClick = { muscle = if (muscle == m) null else m }, label = { Text("${m.emoji} ${m.label}") })
@@ -106,7 +100,6 @@ fun ExercisePickerDialog(
                 val needle = query.trim().normalized()
                 val filtered = exercises.filter {
                     (muscle == null || it.muscle == muscle) &&
-                        (!machinesOnly || it.equipment?.isMachine == true) &&
                         (needle.isEmpty() || it.displayName.normalized().contains(needle))
                 }
                 val recent = if (needle.isEmpty() && muscle == null) recentIds.mapNotNull { id -> exercises.firstOrNull { it.id == id } } else emptyList()
@@ -122,7 +115,7 @@ fun ExercisePickerDialog(
                     if (recent.isNotEmpty()) {
                         item { GroupHeader(tr("Récents", "Recent")) }
                         items(recent, key = { "r${it.id}" }) { e ->
-                            PickerRow(e.muscle.emoji, e.displayName, e.equipment?.label ?: e.muscle.label) { onPick(e) }
+                            PickerRow(e.muscle.emoji, e.displayName, e.muscle.label) { onPick(e) }
                         }
                     }
                     MuscleGroup.entries.forEach { m ->
@@ -130,7 +123,7 @@ fun ExercisePickerDialog(
                         if (list.isNotEmpty()) {
                             item(key = "h${m.key}") { GroupHeader("${m.emoji} ${m.label}") }
                             items(list, key = { it.id }) { e ->
-                                PickerRow(null, e.displayName, e.equipment?.label ?: tr("Personnalisé", "Custom")) { onPick(e) }
+                                PickerRow(null, e.displayName, if (e.isCustom) tr("Personnalisé", "Custom") else null) { onPick(e) }
                             }
                         }
                     }

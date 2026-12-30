@@ -9,7 +9,7 @@
 
 ## Fonctionnalités
 
-- **Coach 🧑‍🏫 :** un bonhomme en 3D qu'on fait tourner du doigt (face et dos) : touchez directement le muscle à travailler parmi 28 zones (haut et bas des pectoraux, dentelé, épaules avant/côté/arrière, biceps, triceps, avant-bras, trapèzes, rhomboïdes, infra-épineux, grand rond, grand dorsal, lombaires, abdos, obliques, psoas, quadriceps, ischio-jambiers, grand et moyen fessier, adducteurs, mollets, soléaire, tibias). Indiquez combien de séances vous faites par semaine : le coach crée votre programme et vous guide pendant la séance (*« On commence par les pectoraux : développé couché iso-latéral, 3 × 10 à 52,5 kg »*), augmente la charge quand toutes les séries sont réussies et lance un minuteur de repos.
+- **Coach 🧑‍🏫 :** un bonhomme en 3D qu'on fait tourner du doigt (face et dos) : touchez directement les muscles à travailler parmi 28 zones (haut et bas des pectoraux, dentelé, épaules avant/côté/arrière, biceps, triceps, avant-bras, trapèzes, rhomboïdes, infra-épineux, grand rond, grand dorsal, lombaires, abdos, obliques, psoas, quadriceps, ischio-jambiers, grand et moyen fessier, adducteurs, mollets, soléaire, tibias). Indiquez combien de séances vous faites par semaine : le coach crée votre programme et vous dit dans quel ordre travailler (*« Commence par les pectoraux : développé couché, 3 × 10 à 52,5 kg. Puis les épaules… Termine par… »*). Il augmente la charge quand toutes les séries sont réussies et lance un minuteur de repos.
 - **Séances :** choisissez une machine ou un exercice, puis notez vos séries en deux touches, par exemple *3 × 10 à 50 kg*. MoveUp pré-remplit avec ce que vous avez fait la dernière fois.
 - **Suivi des charges :** pour chaque exercice, une courbe montre l'évolution de la charge, du 1RM estimé ou du volume. Exemple : développé couché à 50 kg, puis 55 kg deux semaines plus tard, soit *+5 kg (+10 %)*.
 - **Records 🏆 :** chaque nouvelle charge maximale est signalée pendant la séance et listée sur l'accueil.
@@ -17,7 +17,7 @@
 - **Objectifs :**
   - une charge à atteindre (ex. 80 kg au développé couché avant une date) : MoveUp calcule combien gagner par semaine ;
   - un nombre de séances par semaine.
-- **93 exercices pensés pour les salles On Air :** machines Hammer Strength (iso-latérales, à disques), machines guidées Life Fitness Insignia, poulies, Smith machine, haltères et barres. Vous pouvez aussi créer les vôtres.
+- **Plus de 50 exercices prêts à l'emploi** (pectoraux, dos, épaules, bras, jambes, abdos), et vous pouvez créer les vôtres.
 - **Français ou anglais**, mode clair ou sombre, smartphones et tablettes (Android 8.0 et plus).
 
 ## Confidentialité

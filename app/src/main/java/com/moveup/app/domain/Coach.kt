@@ -16,7 +16,7 @@ enum class BodyRegion {
 /**
  * Muscle ciblé par le coach. `key` est stocké dans les préférences : ne jamais le renommer.
  * [group] : 0 = poussée, 1 = tirage, 2 = jambes, 3 = gainage (sert à répartir les séances).
- * [presets] : exercices, machines des salles On Air en premier.
+ * [presets] : exercices, du plus complet au plus ciblé.
  */
 enum class TargetMuscle(
     val key: String,
@@ -37,37 +37,37 @@ enum class TargetMuscle(
     val restSec: Int,
 ) {
     CHEST_UPPER("chest_upper", "Pectoraux (haut)", "Upper chest", "le haut des pectoraux", true, BodyRegion.CHEST_UPPER, false, 0,
-        listOf("hs_iso_incline", "cable_fly_low", "incline_press"),
+        listOf("incline_press", "dumbbell_press", "cable_fly"),
         setOf(MuscleGroup.CHEST), 10, 90),
     CHEST("chest", "Pectoraux (milieu et bas)", "Mid & lower chest", "les pectoraux", true, BodyRegion.CHEST, true, 0,
-        listOf("hs_iso_bench", "chest_press", "hs_wide_chest", "hs_iso_decline", "pec_deck", "assist_dip", "cable_fly", "bench_press", "dumbbell_press", "dips"),
+        listOf("bench_press", "dumbbell_press", "pec_deck", "decline_press", "cable_fly", "dips"),
         setOf(MuscleGroup.CHEST), 10, 120),
     SERRATUS("serratus", "Dentelé antérieur", "Serratus anterior", "le dentelé", true, BodyRegion.SERRATUS, false, 0,
         listOf("straight_arm_pulldown", "dumbbell_pullover"),
         emptySet(), 12, 60),
     FRONT_DELTS("front_delts", "Épaules (avant)", "Front delts", "l'avant des épaules", true, BodyRegion.FRONT_DELTS, false, 0,
-        listOf("hs_iso_shoulder", "shoulder_press_machine", "overhead_press", "front_raise"),
+        listOf("overhead_press", "front_raise"),
         setOf(MuscleGroup.SHOULDERS), 10, 90),
     SIDE_DELTS("side_delts", "Épaules (côté)", "Side delts", "le côté des épaules", true, BodyRegion.SIDE_DELTS, false, 0,
-        listOf("insignia_lateral_raise", "cable_lateral_raise", "lateral_raise", "upright_row"),
+        listOf("lateral_raise", "upright_row"),
         setOf(MuscleGroup.SHOULDERS), 12, 75),
     TRICEPS("triceps", "Triceps", "Triceps", "les triceps", false, BodyRegion.TRICEPS, false, 0,
-        listOf("insignia_triceps", "hs_seated_dip", "triceps_pushdown", "overhead_triceps", "close_grip_bench", "skull_crusher"),
+        listOf("triceps_pushdown", "dips", "overhead_triceps", "close_grip_bench", "skull_crusher"),
         setOf(MuscleGroup.ARMS), 12, 75),
     LATS("lats", "Grand dorsal", "Lats", "le grand dorsal", false, BodyRegion.LATS, true, 1,
-        listOf("hs_front_pulldown", "lat_pulldown", "assist_chin", "hs_low_row", "pull_up", "straight_arm_pulldown", "barbell_row", "dumbbell_row"),
+        listOf("lat_pulldown", "pull_up", "seated_row", "straight_arm_pulldown", "barbell_row", "dumbbell_row"),
         setOf(MuscleGroup.BACK), 10, 120),
     TERES_MAJOR("teres_major", "Grand rond", "Teres major", "le grand rond", false, BodyRegion.TERES_MAJOR, false, 1,
-        listOf("hs_wide_pulldown", "hs_low_row", "dumbbell_row", "seated_row"),
+        listOf("lat_pulldown", "seated_row", "dumbbell_row"),
         emptySet(), 12, 75),
     TRAPS("traps", "Trapèzes (supérieur)", "Upper traps", "le haut des trapèzes", false, BodyRegion.TRAPS, false, 1,
-        listOf("smith_shrug", "shrug", "upright_row"),
+        listOf("shrug", "upright_row"),
         emptySet(), 12, 75),
     MID_TRAPS("mid_traps", "Trapèzes (moyen et inférieur)", "Middle & lower traps", "le milieu des trapèzes", false, BodyRegion.MID_TRAPS, false, 1,
-        listOf("hs_high_row", "face_pull", "prone_y_raise"),
+        listOf("face_pull", "prone_y_raise", "seated_row"),
         emptySet(), 12, 75),
     RHOMBOIDS("rhomboids", "Rhomboïdes", "Rhomboids", "les rhomboïdes", false, BodyRegion.RHOMBOIDS, false, 1,
-        listOf("hs_iso_row", "insignia_row", "seated_row", "barbell_row"),
+        listOf("seated_row", "barbell_row", "dumbbell_row"),
         setOf(MuscleGroup.BACK), 12, 90),
     ROTATOR_CUFF("rotator_cuff", "Infra-épineux et petit rond", "Infraspinatus & teres minor", "l'infra-épineux et le petit rond", false, BodyRegion.ROTATOR_CUFF, false, 1,
         listOf("external_rotation", "face_pull"),
@@ -76,7 +76,7 @@ enum class TargetMuscle(
         listOf("rear_delt_fly", "face_pull"),
         emptySet(), 15, 60),
     BICEPS("biceps", "Biceps", "Biceps", "les biceps", true, BodyRegion.BICEPS, false, 1,
-        listOf("insignia_biceps_curl", "cable_curl", "dumbbell_curl", "barbell_curl", "preacher_curl", "hammer_curl"),
+        listOf("dumbbell_curl", "barbell_curl", "preacher_curl", "hammer_curl"),
         setOf(MuscleGroup.ARMS), 12, 75),
     FOREARMS("forearms", "Avant-bras", "Forearms", "les avant-bras", true, BodyRegion.FOREARMS, false, 1,
         listOf("wrist_curl", "reverse_curl", "hammer_curl"),
@@ -85,16 +85,16 @@ enum class TargetMuscle(
         listOf("back_extension", "deadlift", "romanian_deadlift"),
         emptySet(), 12, 90),
     QUADS("quads", "Quadriceps", "Quads", "les quadriceps", true, BodyRegion.QUADS, true, 2,
-        listOf("hs_linear_leg_press", "hs_hack_squat", "insignia_arc_leg_press", "leg_press", "hs_v_squat", "hs_belt_squat", "leg_extension", "hs_iso_leg_extension", "smith_squat", "squat", "bulgarian_split_squat", "lunges"),
+        listOf("squat", "leg_press", "leg_extension", "bulgarian_split_squat", "lunges"),
         setOf(MuscleGroup.LEGS), 10, 120),
     HAMSTRINGS("hamstrings", "Ischio-jambiers", "Hamstrings", "les ischio-jambiers", false, BodyRegion.HAMSTRINGS, false, 2,
-        listOf("leg_curl", "prone_leg_curl", "hs_kneeling_leg_curl", "romanian_deadlift"),
+        listOf("leg_curl", "romanian_deadlift"),
         setOf(MuscleGroup.LEGS), 10, 90),
     GLUTES("glutes", "Grand fessier", "Gluteus maximus", "les fessiers", false, BodyRegion.GLUTES, false, 2,
-        listOf("hs_glute_drive", "insignia_glute", "hip_thrust", "glute_kickback", "bulgarian_split_squat"),
+        listOf("hip_thrust", "glute_kickback", "bulgarian_split_squat"),
         emptySet(), 10, 90),
     GLUTE_MED("glute_med", "Moyen fessier (abducteurs)", "Gluteus medius (abductors)", "le moyen fessier", false, BodyRegion.GLUTE_MED, false, 2,
-        listOf("abductor_machine", "cable_hip_abduction"),
+        listOf("abductor_machine"),
         emptySet(), 15, 60),
     ADDUCTORS("adductors", "Adducteurs", "Adductors", "les adducteurs", true, BodyRegion.ADDUCTORS, false, 2,
         listOf("adductor_machine"),
@@ -103,7 +103,7 @@ enum class TargetMuscle(
         listOf("knee_raise", "leg_raise"),
         emptySet(), 12, 60),
     CALVES("calves", "Mollets (jumeaux)", "Calves (gastrocnemius)", "les mollets", false, BodyRegion.CALVES, false, 2,
-        listOf("calf_raise", "leg_press_calf"),
+        listOf("calf_raise"),
         emptySet(), 15, 60),
     SOLEUS("soleus", "Soléaire", "Soleus", "le soléaire", false, BodyRegion.SOLEUS, false, 2,
         listOf("seated_calf_raise"),
@@ -112,10 +112,10 @@ enum class TargetMuscle(
         listOf("tibialis_raise"),
         emptySet(), 20, 45),
     ABS("abs", "Abdos (grand droit)", "Abs (rectus abdominis)", "les abdos", true, BodyRegion.ABS, false, 3,
-        listOf("insignia_abdominal", "hs_ab_crunch", "cable_crunch", "leg_raise", "crunch"),
+        listOf("crunch", "leg_raise"),
         setOf(MuscleGroup.CORE), 15, 60),
     OBLIQUES("obliques", "Obliques", "Obliques", "les obliques", true, BodyRegion.OBLIQUES, false, 3,
-        listOf("rotary_torso", "cable_woodchop", "russian_twist"),
+        listOf("russian_twist"),
         setOf(MuscleGroup.CORE), 15, 60);
 
     val label: String get() = tr(fr, en)
@@ -310,19 +310,30 @@ object Coach {
 
     fun increment(weightKg: Double): Double = if (weightKg >= 20) 2.5 else 1.0
 
-    /** Phrase du coach avant chaque exercice. */
-    fun intro(index: Int, total: Int, p: PlannedExercise): String = when {
-        index == 0 -> tr(
-            "On commence par ${p.muscle.labelThe} : ${p.exercise.displayName.lowercase()}.",
-            "Let's start with ${p.muscle.labelThe}: ${p.exercise.displayName.lowercase()}.",
-        )
-        index == total - 1 -> tr(
-            "Dernier exercice, ${p.muscle.labelThe} : ${p.exercise.displayName.lowercase()}. On finit fort !",
-            "Last exercise, ${p.muscle.labelThe}: ${p.exercise.displayName.lowercase()}. Finish strong!",
-        )
-        else -> tr(
-            "Ensuite, ${p.muscle.labelThe} : ${p.exercise.displayName.lowercase()}.",
-            "Next, ${p.muscle.labelThe}: ${p.exercise.displayName.lowercase()}.",
-        )
+    /** Phrase du coach avant chaque exercice : « Commence par… », « Puis… », « Termine par… ». */
+    fun intro(index: Int, total: Int, p: PlannedExercise): String {
+        val ex = p.exercise.displayName.lowercase()
+        return when {
+            index == 0 -> tr(
+                "Commence par ${p.muscle.labelThe} : $ex.",
+                "Start with ${p.muscle.labelThe}: $ex.",
+            )
+            index == total - 1 -> tr(
+                "Termine par ${p.muscle.labelThe} : $ex. On finit fort !",
+                "Finish with ${p.muscle.labelThe}: $ex. Finish strong!",
+            )
+            else -> tr(
+                "Puis ${p.muscle.labelThe} : $ex.",
+                "Then ${p.muscle.labelThe}: $ex.",
+            )
+        }
     }
+
+    /** Étiquette courte de l'ordre : « Commence par », « Puis », « Termine par ». */
+    fun stepLabel(index: Int, total: Int): String = when {
+        index == 0 -> tr("Commence par", "Start with")
+        index == total - 1 -> tr("Termine par", "Finish with")
+        else -> tr("Puis", "Then")
+    }
+
 }

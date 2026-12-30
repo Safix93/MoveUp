@@ -40,9 +40,6 @@ data class Exercise(
 
     /** Nom affiché, dans la langue de l'application pour les exercices prédéfinis. */
     val displayName: String get() = presetKey?.let { Presets.name(it) } ?: name
-
-    /** Matériel (machine Hammer Strength, Life Fitness, poulie…) ; null pour un exercice personnalisé. */
-    val equipment: Equipment? get() = presetKey?.let { Presets.get(it)?.equipment }
 }
 
 /** Une séance d'entraînement à une date donnée. */

@@ -31,6 +31,21 @@ abstract class AppDatabase : RoomDatabase() {
                     }
                     db.insert("exercises", SQLiteDatabase.CONFLICT_IGNORE, values)
                 }
+                // Anciens exercices de machines : séries et objectifs regroupés sur l'exercice équivalent
+                Presets.aliases.forEach { (old, new) ->
+                    val args = arrayOf<Any?>(new, old)
+                    db.execSQL(
+                        "UPDATE workout_sets SET exercise_id = (SELECT id FROM exercises WHERE preset_key = ?) " +
+                            "WHERE exercise_id IN (SELECT id FROM exercises WHERE preset_key = ?)",
+                        args,
+                    )
+                    db.execSQL(
+                        "UPDATE goals SET exercise_id = (SELECT id FROM exercises WHERE preset_key = ?) " +
+                            "WHERE exercise_id IN (SELECT id FROM exercises WHERE preset_key = ?)",
+                        args,
+                    )
+                    db.execSQL("DELETE FROM exercises WHERE preset_key = ?", arrayOf<Any?>(old))
+                }
             }
         }
 

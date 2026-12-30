@@ -71,6 +71,11 @@ class CoachTest {
         com.moveup.app.domain.BodyRegion.entries.forEach { assertEquals(it, TargetMuscle.of(it).region) }
         assertEquals(TargetMuscle.entries.size, TargetMuscle.entries.map { it.key }.toSet().size)
         assertEquals(com.moveup.app.data.Presets.all.size, presetKeys.size)
+        // Anciens exercices de machines : chacun pointe vers un exercice existant
+        com.moveup.app.data.Presets.aliases.forEach { (old, new) ->
+            assertTrue("$old est encore dans le catalogue", old !in presetKeys)
+            assertTrue("$old → $new introuvable", new in presetKeys)
+        }
     }
 
     @Test fun parsesSavedMuscles() {
