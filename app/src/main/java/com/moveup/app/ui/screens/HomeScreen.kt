@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.GridItemSpan
@@ -20,12 +21,14 @@ import androidx.compose.material.icons.outlined.CalendarMonth
 import androidx.compose.material.icons.outlined.EmojiEvents
 import androidx.compose.material.icons.outlined.FitnessCenter
 import androidx.compose.material.icons.outlined.Scale
+import androidx.compose.material.icons.outlined.Settings
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -40,9 +43,12 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.moveup.app.data.GoalType
+import com.moveup.app.domain.Coach
+import com.moveup.app.domain.TargetMuscle
 import com.moveup.app.domain.Training
 import com.moveup.app.i18n.tr
 import com.moveup.app.ui.MainViewModel
+import com.moveup.app.ui.components.BodyFigure
 import com.moveup.app.ui.components.EmptyState
 import com.moveup.app.ui.components.MuscleBadge
 import com.moveup.app.ui.components.PanelCard
@@ -69,13 +75,20 @@ fun HomeScreen(
     vm: MainViewModel,
     columns: Int,
     onStart: () -> Unit,
+    onCoach: () -> Unit,
+    onStartCoach: (Int) -> Unit,
+    onSettings: () -> Unit,
     onOpenWorkout: (Long) -> Unit,
     onOpenExercise: (Long) -> Unit,
     onSeeAll: () -> Unit,
 ) {
     val dataState by vm.data.collectAsStateWithLifecycle()
     val goals by vm.goals.collectAsStateWithLifecycle()
+    val settings by vm.settings.collectAsStateWithLifecycle()
     val data = dataState ?: return
+    val coachMuscles = TargetMuscle.parse(settings?.coachMuscles.orEmpty())
+    val coachPlan = Coach.plan(coachMuscles, settings?.coachDays ?: 3)
+    val coachNext = remember(data, coachPlan) { Coach.nextDay(coachPlan, data) }
     val today = LocalDate.now()
     val full = GridItemSpan(columns * 2)
 
@@ -85,6 +98,7 @@ fun HomeScreen(
     val recentRecords = records.filter { !it.date.isBefore(today.minusDays(30)) }
     val streak = remember(data) { Training.streakWeeks(data, today) }
     val weeklyGoal = goals?.firstOrNull { it.type == GoalType.FREQUENCY }?.perWeek
+        ?: coachPlan.size.takeIf { it > 0 }
     val last = data.doneWorkouts.firstOrNull()
     val lastSummary = remember(data, last) { last?.let { Training.summary(data, it, Training.recordKeys(data)) } }
 
@@ -95,9 +109,12 @@ fun HomeScreen(
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         item(span = { full }) {
-            Column {
-                Text(tr("Salut 💪", "Hey 💪"), style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                Text(today.formatWeekday(), style = MaterialTheme.typography.headlineMedium)
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Column(Modifier.weight(1f)) {
+                    Text(tr("Salut 💪", "Hey 💪"), style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text(today.formatWeekday(), style = MaterialTheme.typography.headlineMedium)
+                }
+                IconButton(onClick = onSettings) { Icon(Icons.Outlined.Settings, tr("Réglages", "Settings")) }
             }
         }
 
@@ -145,6 +162,34 @@ fun HomeScreen(
                         Spacer(Modifier.width(8.dp))
                         Text(tr("Commencer une séance", "Start a workout"))
                     }
+                }
+            }
+        }
+
+        // Coach : prochaine séance, ou invitation à créer son programme
+        item(span = { full }) {
+            PanelCard(onClick = { if (coachNext != null) onStartCoach(coachNext.index) else onCoach() }) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    if (coachNext != null) {
+                        val regions = coachNext.muscles.flatMap { it.regions }.toSet()
+                        BodyFigure(true, regions, MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.35f), Modifier.size(width = 30.dp, height = 60.dp))
+                        BodyFigure(false, regions, MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.35f), Modifier.size(width = 30.dp, height = 60.dp))
+                    } else {
+                        Text("🧑‍🏫", style = MaterialTheme.typography.headlineMedium)
+                    }
+                    Spacer(Modifier.width(12.dp))
+                    Column(Modifier.weight(1f)) {
+                        Text(
+                            if (coachNext != null) tr("Coach · ${coachNext.title}", "Coach · ${coachNext.title}") else tr("Ton coach", "Your coach"),
+                            style = MaterialTheme.typography.titleMedium,
+                        )
+                        Text(
+                            coachNext?.musclesText ?: tr("Choisis tes muscles : il prépare tes séances et te guide.", "Pick your muscles: it plans your workouts and guides you."),
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                    Text(if (coachNext != null) tr("Go ▶", "Go ▶") else "›", style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.primary)
                 }
             }
         }
