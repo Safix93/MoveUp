@@ -23,6 +23,13 @@ import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.outlined.Autorenew
+import androidx.compose.material3.FilledTonalButton
+import androidx.compose.runtime.rememberCoroutineScope
+import com.moveup.app.ui.components.Body3D
+import com.moveup.app.ui.components.rememberBodyRotation
+import kotlinx.coroutines.launch
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material3.Button
@@ -112,27 +119,37 @@ fun CoachScreen(vm: MainViewModel, columns: Int, onStartSession: (dayIndex: Int)
 
         if (setup) {
             val preview = Coach.plan(selected, days)
-            TargetMuscle.entries.groupBy { it.group }.forEach { (group, muscles) ->
-                item(span = { full }, key = "g$group") {
-                    val allIn = muscles.all { it in selected }
-                    Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(top = 8.dp)) {
-                        Text(TargetMuscle.groupLabel(group), style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))
-                        FilterChip(
-                            selected = allIn,
-                            onClick = { selectedKeys = TargetMuscle.serialize(if (allIn) selected - muscles.toSet() else selected + muscles) },
-                            label = { Text(tr("Tout", "All")) },
-                        )
-                    }
+            item(span = { full }) {
+                MusclePicker(selected, preview, data) { m ->
+                    selectedKeys = TargetMuscle.serialize(if (m in selected) selected - m else selected + m)
                 }
-                items(muscles, key = { it.key }) { m ->
-                    MuscleCard(
-                        muscle = m,
-                        selected = m in selected,
-                        planned = Coach.timesPerWeek(preview, m),
-                        actual = Coach.actualPerWeek(data, m),
-                    ) {
-                        val next = if (m in selected) selected - m else selected + m
-                        selectedKeys = TargetMuscle.serialize(next)
+            }
+            item(span = { full }) {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    SectionTitle(
+                        if (selected.isEmpty()) tr("Aucun muscle choisi", "No muscle selected")
+                        else tr("Muscles choisis (${selected.size})", "Selected muscles (${selected.size})")
+                    )
+                    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        TargetMuscle.entries.filter { it in selected }.forEach { m ->
+                            FilterChip(
+                                selected = true,
+                                onClick = { selectedKeys = TargetMuscle.serialize(selected - m) },
+                                label = { Text(m.label) },
+                                trailingIcon = { Icon(Icons.Filled.Close, tr("Retirer", "Remove"), Modifier.size(16.dp)) },
+                            )
+                        }
+                    }
+                    Text(tr("Ou par famille :", "Or by family:"), style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        TargetMuscle.entries.groupBy { it.group }.forEach { (group, muscles) ->
+                            val allIn = muscles.all { it in selected }
+                            FilterChip(
+                                selected = allIn,
+                                onClick = { selectedKeys = TargetMuscle.serialize(if (allIn) selected - muscles.toSet() else selected + muscles) },
+                                label = { Text(TargetMuscle.groupLabel(group)) },
+                            )
+                        }
                     }
                 }
             }
@@ -182,43 +199,95 @@ fun CoachScreen(vm: MainViewModel, columns: Int, onStartSession: (dayIndex: Int)
     }
 }
 
-/** Carte d'un muscle : silhouette avec le muscle en rouge, fréquence prévue et réelle. */
+/** Bonhomme interactif : toucher un muscle l'ajoute ou le retire, glisser le fait tourner. */
 @Composable
-private fun MuscleCard(muscle: TargetMuscle, selected: Boolean, planned: Int, actual: Double, onClick: () -> Unit) {
-    val border by animateColorAsState(if (selected) MuscleRed else MaterialTheme.colorScheme.outline, label = "border")
-    Card(
-        onClick = onClick,
-        shape = MaterialTheme.shapes.large,
-        colors = CardDefaults.cardColors(containerColor = if (selected) MuscleRed.copy(alpha = 0.08f) else MaterialTheme.colorScheme.surface),
-        border = BorderStroke(if (selected) 2.dp else 1.dp, border),
-    ) {
-        Box(Modifier.fillMaxWidth()) {
-            Column(Modifier.fillMaxWidth().padding(12.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-                BodyFigure(
-                    front = muscle.front,
-                    highlight = setOf(muscle.region),
-                    base = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.35f),
-                    accent = if (selected) MuscleRed else MuscleRed.copy(alpha = 0.55f),
-                    modifier = Modifier.height(120.dp).fillMaxWidth(),
-                )
-                Spacer(Modifier.height(8.dp))
-                Text(muscle.label, style = MaterialTheme.typography.titleMedium, textAlign = TextAlign.Center)
-                Text(
-                    when {
-                        selected && planned > 0 -> tr("$planned× par semaine", "$planned× a week")
-                        actual > 0 -> tr("Actuellement ${formatNumber(actual, 1)}× / sem.", "Currently ${formatNumber(actual, 1)}× / week")
-                        else -> tr("Pas encore travaillé", "Not trained yet")
-                    },
-                    style = MaterialTheme.typography.labelMedium,
-                    color = if (selected) MuscleRed else MaterialTheme.colorScheme.onSurfaceVariant,
-                    fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
-                    textAlign = TextAlign.Center,
-                )
-            }
-            if (selected) {
-                Icon(Icons.Filled.CheckCircle, null, tint = MuscleRed, modifier = Modifier.align(Alignment.TopEnd).padding(8.dp).size(22.dp))
+private fun MusclePicker(selected: Set<TargetMuscle>, preview: List<CoachDay>, data: TrainingData, onToggle: (TargetMuscle) -> Unit) {
+    val rotation = rememberBodyRotation()
+    val scope = rememberCoroutineScope()
+    var focusKey by rememberSaveable { mutableStateOf<String?>(null) }
+    val focused = focusKey?.let { TargetMuscle.fromKey(it) }
+    PanelCard {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text(
+                if (rotation.showsBack) tr("Vue de dos", "Back view") else tr("Vue de face", "Front view"),
+                style = MaterialTheme.typography.titleMedium,
+                modifier = Modifier.weight(1f),
+            )
+            FilledTonalButton(onClick = { scope.launch { rotation.turn() } }) {
+                Icon(Icons.Outlined.Autorenew, null)
+                Spacer(Modifier.width(6.dp))
+                Text(tr("Tourner", "Turn"))
             }
         }
+        Body3D(
+            rotation = rotation,
+            selected = selected.map { it.region }.toSet(),
+            focused = focused?.region,
+            base = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.35f),
+            onTap = { region ->
+                val m = TargetMuscle.of(region)
+                focusKey = m.key
+                onToggle(m)
+            },
+            modifier = Modifier.fillMaxWidth().height(420.dp),
+        )
+        Text(
+            tr("Touche un muscle pour l'ajouter ou le retirer · glisse pour tourner le bonhomme", "Tap a muscle to add or remove it · swipe to turn the body"),
+            style = MaterialTheme.typography.labelMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            textAlign = TextAlign.Center,
+            modifier = Modifier.fillMaxWidth(),
+        )
+        focused?.let { m -> MuscleDetail(m, m in selected, Coach.timesPerWeek(preview, m), Coach.actualPerWeek(data, m), data) { onToggle(m) } }
+    }
+}
+
+/** Détail du muscle touché : fréquence, machines On Air et autres exercices. */
+@Composable
+private fun MuscleDetail(m: TargetMuscle, selected: Boolean, planned: Int, actual: Double, data: TrainingData, onToggle: () -> Unit) {
+    val exercises = remember(data.exercises, m) {
+        data.exercises.filter { m in Coach.musclesOf(it) }
+            .sortedBy { e -> m.presets.indexOf(e.presetKey).let { if (it < 0) 99 else it } }
+            .take(5)
+    }
+    Spacer(Modifier.height(12.dp))
+    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+    Spacer(Modifier.height(12.dp))
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        Box(Modifier.size(12.dp).clip(CircleShape).background(if (selected) MuscleRed else MaterialTheme.colorScheme.outline))
+        Spacer(Modifier.width(8.dp))
+        Column(Modifier.weight(1f)) {
+            Text(m.label, style = MaterialTheme.typography.titleLarge)
+            Text(TargetMuscle.groupLabel(m.group), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+    }
+    Spacer(Modifier.height(6.dp))
+    Text(
+        when {
+            selected && planned > 0 -> tr("Au programme : $planned× par semaine", "In your plan: $planned× a week")
+            selected -> tr("Au programme", "In your plan")
+            actual > 0 -> tr("Pas au programme · actuellement ${formatNumber(actual, 1)}× par semaine", "Not in your plan · currently ${formatNumber(actual, 1)}× a week")
+            else -> tr("Pas au programme · jamais travaillé", "Not in your plan · never trained")
+        },
+        color = if (selected) MuscleRed else MaterialTheme.colorScheme.onSurfaceVariant,
+        style = MaterialTheme.typography.bodyMedium,
+        fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
+    )
+    if (exercises.isNotEmpty()) {
+        Spacer(Modifier.height(8.dp))
+        Text(tr("Machines et exercices", "Machines and exercises"), style = MaterialTheme.typography.labelLarge)
+        exercises.forEach { e ->
+            Row(Modifier.fillMaxWidth().padding(vertical = 3.dp)) {
+                Text("• ${e.displayName}", Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium)
+                e.equipment?.let { Text(it.label, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant) }
+            }
+        }
+    }
+    Spacer(Modifier.height(8.dp))
+    if (selected) {
+        OutlinedButton(onClick = onToggle, modifier = Modifier.fillMaxWidth()) { Text(tr("Retirer du programme", "Remove from plan")) }
+    } else {
+        Button(onClick = onToggle, modifier = Modifier.fillMaxWidth()) { Text(tr("Ajouter au programme", "Add to plan")) }
     }
 }
 
@@ -286,7 +355,11 @@ private fun NextSessionCard(day: CoachDay, data: TrainingData, doneThisWeek: Int
                             Text("${i + 1}", color = Color.White.copy(alpha = 0.7f), modifier = Modifier.width(22.dp))
                             Column(Modifier.weight(1f)) {
                                 Text(p.exercise.displayName, color = Color.White, style = MaterialTheme.typography.bodyLarge)
-                                Text(p.muscle.label, color = Color.White.copy(alpha = 0.75f), style = MaterialTheme.typography.labelMedium)
+                                Text(
+                                    p.muscle.label + (p.exercise.equipment?.let { " · ${it.label}" } ?: ""),
+                                    color = Color.White.copy(alpha = 0.75f),
+                                    style = MaterialTheme.typography.labelMedium,
+                                )
                             }
                             Text(p.targetText, color = Color.White, style = MaterialTheme.typography.labelLarge)
                         }

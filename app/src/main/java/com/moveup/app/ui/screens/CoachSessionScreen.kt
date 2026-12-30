@@ -167,6 +167,9 @@ fun CoachSessionScreen(
                     Column(Modifier.weight(1f)) {
                         Text(p.muscle.label, style = MaterialTheme.typography.labelLarge, color = MuscleRed)
                         Text(p.exercise.displayName, style = MaterialTheme.typography.titleLarge)
+                        p.exercise.equipment?.let {
+                            Text(it.label, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        }
                         Spacer(Modifier.height(4.dp))
                         Text(p.targetText, style = MaterialTheme.typography.headlineMedium)
                     }
