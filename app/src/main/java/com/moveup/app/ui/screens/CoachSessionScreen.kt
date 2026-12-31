@@ -61,6 +61,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.moveup.app.data.WorkoutSet
 import com.moveup.app.domain.Coach
 import com.moveup.app.domain.PlannedExercise
+import com.moveup.app.domain.Routines
 import com.moveup.app.domain.TargetMuscle
 import com.moveup.app.i18n.tr
 import com.moveup.app.ui.MainViewModel
@@ -82,6 +83,8 @@ fun CoachSessionScreen(
     workoutId: Long,
     dayIndex: Int,
     snackbar: SnackbarHostState,
+    /** Séance perso à suivre (0 = séance du coach). */
+    routineId: Long = 0L,
     onBack: () -> Unit,
     onFinish: (Long) -> Unit,
 ) {
@@ -105,27 +108,32 @@ fun CoachSessionScreen(
     val settings = settingsState
     val data = dataState
     val workout = data?.workouts?.firstOrNull { it.id == workoutId }
-    val plan = settings?.let { Coach.plan(TargetMuscle.parse(it.coachMuscles), it.coachDays) }.orEmpty()
+    val routine = if (routineId > 0) settings?.let { Routines.parse(it.routines) }?.firstOrNull { it.id == routineId } else null
+    val plan = if (routineId > 0) emptyList() else settings?.let { Coach.plan(TargetMuscle.parse(it.coachMuscles), it.coachDays) }.orEmpty()
     val day = plan.getOrNull(dayIndex) ?: plan.firstOrNull()
 
     Column(Modifier.fillMaxSize()) {
         TopAppBar(
-            title = { Text(day?.let { "${it.title} · ${it.musclesText}" } ?: tr("Coach", "Coach"), maxLines = 1) },
+            title = { Text(routine?.name ?: day?.let { "${it.title} · ${it.musclesText}" } ?: tr("Coach", "Coach"), maxLines = 1) },
             navigationIcon = { IconButton(onClick = { leave() }) { Icon(Icons.AutoMirrored.Filled.ArrowBack, tr("Retour", "Back")) } },
             colors = TopAppBarDefaults.topAppBarColors(containerColor = MaterialTheme.colorScheme.background),
             windowInsets = WindowInsets(0, 0, 0, 0),
         )
-        if (data == null || workout == null || day == null) return@Column
+        if (data == null || workout == null || (day == null && routine == null)) return@Column
 
         // Programme figé au début de la séance (les séries du jour ne changent pas les conseils)
-        val proposed: List<PlannedExercise> = remember(day, workout.id) { Coach.session(day, plan, data, workout, settings?.coachMinutes ?: 90) }
+        val proposed: List<PlannedExercise> = remember(day, routine, workout.id) {
+            if (routine != null) Routines.session(routine, data, workout)
+            else Coach.session(day!!, plan, data, workout, settings?.coachMinutes ?: 90)
+        }
         if (proposed.isEmpty()) return@Column
         // Remplace les exercices changés par l'utilisateur (le conseil de charge suit le nouvel exercice)
         val swapMap = parseSwaps(swaps)
         val exercises = proposed.mapIndexed { n, planned ->
             swapMap[n]?.let { id -> data.exercisesById[id] }?.let { e ->
                 val history = Training.history(e.id, data.rows.filter { it.set.workoutId != workout.id })
-                Coach.suggest(planned.muscle, e, history.lastOrNull(), planned.sets)
+                if (routine != null) Coach.suggest(planned.muscle, e, history.lastOrNull(), planned.sets, planned.repMin..planned.repMax, planned.restSec)
+                else Coach.suggest(planned.muscle, e, history.lastOrNull(), planned.sets)
             } ?: planned
         }
         fun swapTo(exerciseId: Long) {
@@ -438,5 +446,5 @@ private fun RestTimer(endMillis: Long, onSkip: () -> Unit) {
 }
 
 /** « 1 min 30 », « 3 min ». */
-private fun restLabel(sec: Int): String =
+internal fun restLabel(sec: Int): String =
     if (sec % 60 == 0) "${sec / 60} min" else "${sec / 60} min ${(sec % 60).toString().padStart(2, '0')}"

@@ -47,6 +47,7 @@ import androidx.navigation.navArgument
 import com.moveup.app.i18n.tr
 import com.moveup.app.ui.screens.CoachScreen
 import com.moveup.app.ui.screens.CoachSessionScreen
+import com.moveup.app.ui.screens.RoutineEditorScreen
 import com.moveup.app.ui.screens.ExerciseDetailScreen
 import com.moveup.app.ui.screens.ExercisesScreen
 import com.moveup.app.ui.screens.GoalEditorScreen
@@ -73,6 +74,8 @@ private const val EXERCISES = "exercises"
 private const val GOAL_EDIT = "goal-edit/{id}" // id = 0 : nouvel objectif
 private const val SETTINGS = "settings"
 private const val COACH_SESSION = "coach-session/{id}/{day}"
+private const val ROUTINE_SESSION = "routine-session/{id}/{routine}"
+private const val ROUTINE_EDIT = "routine-edit/{id}"
 
 @Composable
 fun MoveUpRoot(vm: MainViewModel) {
@@ -89,6 +92,7 @@ fun MoveUpRoot(vm: MainViewModel) {
     fun go(tab: Tab) = nav.navigateTab(tab.route)
     fun newWorkout() = vm.startWorkout { id -> nav.navigate("workout/$id") }
     fun startCoach(day: Int) = vm.startWorkout { id -> nav.navigate("coach-session/$id/$day") }
+    fun startRoutine(routine: Long) = vm.startWorkout { id -> nav.navigate("routine-session/$id/$routine") }
 
     Row(Modifier.fillMaxSize()) {
         if (isWide && showChrome) {
@@ -178,7 +182,12 @@ fun MoveUpRoot(vm: MainViewModel) {
                     )
                 }
                 composable(Tab.COACH.route) {
-                    CoachScreen(vm, columns, onStartSession = { startCoach(it) })
+                    CoachScreen(
+                        vm, columns,
+                        onStartSession = { startCoach(it) },
+                        onEditRoutine = { nav.navigate("routine-edit/$it") },
+                        onStartRoutine = { startRoutine(it) },
+                    )
                 }
                 composable(Tab.WORKOUTS.route) {
                     WorkoutsScreen(vm, columns, onOpen = { nav.navigate("workout/$it") })
@@ -209,6 +218,24 @@ fun MoveUpRoot(vm: MainViewModel) {
                             nav.navigate("workout/$workoutId") { popUpTo(COACH_SESSION) { inclusive = true } }
                         },
                     )
+                }
+                composable(
+                    ROUTINE_SESSION,
+                    arguments = listOf(navArgument("id") { type = NavType.LongType }, navArgument("routine") { type = NavType.LongType }),
+                ) { entry ->
+                    val id = entry.arguments?.getLong("id") ?: return@composable
+                    val routine = entry.arguments?.getLong("routine") ?: 0L
+                    CoachSessionScreen(
+                        vm, id, 0, snackbar, routineId = routine,
+                        onBack = { nav.popBackStack() },
+                        onFinish = { workoutId ->
+                            nav.navigate("workout/$workoutId") { popUpTo(ROUTINE_SESSION) { inclusive = true } }
+                        },
+                    )
+                }
+                composable(ROUTINE_EDIT, arguments = listOf(navArgument("id") { type = NavType.LongType })) { entry ->
+                    val id = entry.arguments?.getLong("id") ?: 0L
+                    RoutineEditorScreen(vm, id, onBack = { nav.popBackStack() })
                 }
                 composable(WORKOUT, arguments = listOf(navArgument("id") { type = NavType.LongType })) { entry ->
                     val id = entry.arguments?.getLong("id") ?: return@composable

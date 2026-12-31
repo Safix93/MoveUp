@@ -12,6 +12,8 @@ import com.moveup.app.data.Goal
 import com.moveup.app.data.MuscleGroup
 import com.moveup.app.data.Settings
 import com.moveup.app.data.ThemeMode
+import com.moveup.app.domain.Routine
+import com.moveup.app.domain.Routines
 import com.moveup.app.domain.TargetMuscle
 import com.moveup.app.domain.TrainingData
 import com.moveup.app.i18n.AppLanguage
@@ -72,6 +74,17 @@ class MainViewModel(app: MoveUpApp) : ViewModel() {
     // ---------- Réglages ----------
     fun setTheme(mode: ThemeMode) = viewModelScope.launch { settingsRepo.setTheme(mode) }
     fun setLanguage(language: AppLanguage) = viewModelScope.launch { settingsRepo.setLanguage(language) }
+
+    // ---------- Séances perso ----------
+    fun saveRoutine(routine: Routine) = viewModelScope.launch {
+        val current = Routines.parse(settingsRepo.current().routines)
+        settingsRepo.setRoutines(Routines.serialize(Routines.upsert(current, routine)))
+    }
+
+    fun deleteRoutine(id: Long) = viewModelScope.launch {
+        val current = Routines.parse(settingsRepo.current().routines)
+        settingsRepo.setRoutines(Routines.serialize(current.filter { it.id != id }))
+    }
 
     // ---------- Coach ----------
     fun setCoach(muscles: Set<TargetMuscle>, days: Int, minutes: Int) =
