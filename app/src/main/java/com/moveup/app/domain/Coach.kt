@@ -241,7 +241,7 @@ object Coach {
         TargetMuscle.LOWER_BACK, TargetMuscle.HIP_FLEXORS, TargetMuscle.ABS, TargetMuscle.OBLIQUES,
     )
 
-    private fun inSessionOrder(muscles: Collection<TargetMuscle>): List<TargetMuscle> =
+    internal fun inSessionOrder(muscles: Collection<TargetMuscle>): List<TargetMuscle> =
         muscles.distinct().sortedBy { SESSION_ORDER.indexOf(it) }
 
     /**
@@ -260,13 +260,13 @@ object Coach {
     }
 
     /** Fourchette de répétitions : lourd sur les polyarticulaires, plus de répétitions sur les petits muscles. */
-    private fun repRange(m: TargetMuscle, compound: Boolean): IntRange = when {
+    internal fun repRange(m: TargetMuscle, compound: Boolean): IntRange = when {
         compound -> 6..10
         m.restSec <= 60 -> 12..20
         else -> 10..15
     }
 
-    private fun restFor(m: TargetMuscle, compound: Boolean): Int = when {
+    internal fun restFor(m: TargetMuscle, compound: Boolean): Int = when {
         compound && m.big -> 180
         compound -> 150
         m.restSec <= 60 -> 60
@@ -434,10 +434,13 @@ object Coach {
      * Double progression : tant que le haut de la fourchette n'est pas atteint sur toutes les séries,
      * on garde la charge et on vise +1 répétition ; ensuite on monte la charge (+2,5 kg, ou +1 kg sous 20 kg).
      */
-    fun suggest(muscle: TargetMuscle, exercise: Exercise, last: ExerciseSession?, sets: Int = 3): PlannedExercise {
+    fun suggest(
+        muscle: TargetMuscle, exercise: Exercise, last: ExerciseSession?, sets: Int = 3,
+        reps: IntRange? = null, restSec: Int? = null,
+    ): PlannedExercise {
         val compound = Presets.isCompound(exercise.presetKey)
-        val range = repRange(muscle, compound)
-        val rest = restFor(muscle, compound)
+        val range = reps ?: repRange(muscle, compound)
+        val rest = restSec ?: restFor(muscle, compound)
         fun plan(reps: Int, w: Double?, a: Advice) = PlannedExercise(muscle, exercise, sets, range.first, range.last, reps, w, last, a, rest)
         if (last == null) return plan(range.first, null, Advice.FIRST)
         val top = last.bestWeight

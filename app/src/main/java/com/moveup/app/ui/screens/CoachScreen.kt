@@ -6,6 +6,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
@@ -83,7 +84,30 @@ import com.moveup.app.util.plural
  */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-fun CoachScreen(vm: MainViewModel, columns: Int, onStartSession: (dayIndex: Int) -> Unit) {
+fun CoachScreen(
+    vm: MainViewModel,
+    columns: Int,
+    onStartSession: (dayIndex: Int) -> Unit,
+    onEditRoutine: (Long) -> Unit,
+    onStartRoutine: (Long) -> Unit,
+) {
+    var mine by rememberSaveable { mutableStateOf(false) }
+    Column(Modifier.fillMaxSize()) {
+        Column(Modifier.padding(start = 16.dp, end = 16.dp, top = 16.dp)) {
+            Text(tr("Coach", "Coach"), style = MaterialTheme.typography.headlineMedium)
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                FilterChip(selected = !mine, onClick = { mine = false }, label = { Text(tr("Programme du coach", "Coach's plan")) })
+                FilterChip(selected = mine, onClick = { mine = true }, label = { Text(tr("Mes séances", "My workouts")) })
+            }
+        }
+        if (mine) MyRoutinesContent(vm, onEditRoutine, onStartRoutine)
+        else CoachPlanContent(vm, columns, onStartSession)
+    }
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun CoachPlanContent(vm: MainViewModel, columns: Int, onStartSession: (dayIndex: Int) -> Unit) {
     val settingsState by vm.settings.collectAsStateWithLifecycle()
     val dataState by vm.data.collectAsStateWithLifecycle()
     val settings = settingsState ?: return
@@ -109,7 +133,6 @@ fun CoachScreen(vm: MainViewModel, columns: Int, onStartSession: (dayIndex: Int)
     ) {
         item(span = { full }) {
             Column {
-                Text(tr("Coach", "Coach"), style = MaterialTheme.typography.headlineMedium)
                 Text(
                     if (setup) tr("Quels muscles veux-tu travailler ? Touche les cartes.", "Which muscles do you want to train? Tap the cards.")
                     else tr("Ton programme de la semaine", "Your weekly plan"),
